@@ -5,12 +5,13 @@
 // accrochée à chaque aiguille du côté où elle tourne (sens des aiguilles d'une montre) : l'échelle de la grande mène
 // au secteur qui suit la grande, celle de la fine au secteur qui suit la fine.
 // Pas de levier à cet étage : en arrivant, la grande est sur 1 h et la fine sur 7 h, et elles y restent. Les deux portes
-// des salles du mur (3 h et 9 h) sont fermées à clé. Sur le sol, une vingtaine de totems de pierre (deux cases sur deux)
-// qu'on pousse avec Force ; sous deux d'entre eux, les clés des deux portes (une dans chaque secteur).
+// des salles du mur (3 h et 9 h) sont fermées à clé. Sur le sol, une vingtaine de totems de pierre noire (deux cases sur
+// deux) qu'on pousse avec Force ; sous deux d'entre eux, une clé posée par terre, qu'on ramasse (une dans chaque secteur).
+// Au bout de chaque salle, un coffre : les deux clés de la grande porte de l'étage 1.
 // Salles du mur : la salle des contrepoids (porte à 3 h ; des fosses en travers, des chaînes qui font descendre un poids
-// dans une fosse pendant qu'un autre remonte) mène à la pièce qui manque au mécanisme central (sans elle, l'horloge ne
-// monte pas à l'étage 1) ; la salle des balanciers (porte à 9 h ; des murs en travers, percés d'une ouverture que balaie
-// un balancier, au même rythme pour tout le monde) mène à la clé de la grande porte, en haut de l'escalier de l'étage 1.
+// dans une fosse pendant qu'un autre remonte) et la salle des balanciers (porte à 9 h ; des murs en travers, percés d'une
+// ouverture que balaie un balancier, au même rythme pour tout le monde) mènent chacune à l'une des deux clés de la grande
+// porte, en haut de l'escalier de l'étage 1.
 import { room } from '../../odyssee/js/world/interiors.js';
 import { T } from '../../odyssee/js/world/tiles.js';
 import {
@@ -31,7 +32,7 @@ const rayon = (x, y) => Math.hypot(x + 0.5 - O[0], y + 0.5 - O[1]);
 export const LEVIERS_M1 = [];
 /** les salles du mur : de, a (heures), la porte au bout 'de' ou 'a', le coffre à l'autre bout */
 export const SALLES_M1 = [
-  { id: 'contrepoids', nom: 'La salle des contrepoids', de: 3, a: 5.7, porteH: 3, porte: 'de', objet: 'piece' },
+  { id: 'contrepoids', nom: 'La salle des contrepoids', de: 3, a: 5.7, porteH: 3, porte: 'de', objet: 'cle3' },
   { id: 'balanciers', nom: 'La salle des balanciers', de: 6.3, a: 9, porteH: 9, porte: 'a', objet: 'cle2' },
 ];
 export const salleM1Id = (s) => `${HORLOGE_M1}:salle:${s.id}`;
@@ -42,8 +43,8 @@ export const devantPorteM1 = (s) => caseRH(R_SOL - 0.6, s.porteH);
 NIVEAUX[-1] = {
   carte: HORLOGE_M1, plateformes: [], leviers: LEVIERS_M1, arrivee: { grande: 1, fine: 7, petite: 0 },
   bornes: { grande: [1, 1], fine: [7, 7], petite: [0, 0] }, butee: 0.35, rSol: R_SOL,
-  // les totems occupent leurs cases (appliquer de horloge.js)
-  obstaclesE: (E) => casesTotems(totemsDe(E)),
+  // les totems occupent leurs cases, une clé par terre aussi (appliquer de horloge.js)
+  obstaclesE: (E) => { const S = casesTotems(totemsDe(E)); for (const c of clesVisibles(E)) S.add(cle(...c.case)); return S; },
 };
 
 /** sur le sol de l'étage -1 : 'aiguille' (le dessus d'une aiguille, sur : lesquelles), 'sol', ou null */
@@ -111,9 +112,12 @@ export function pousserTotem(T, i, [dx, dy], p = null) {
   const n = [t[0] + dx, t[1] + dy], avant = new Set(casesTotem(t).map((c) => cle(...c)));
   if (p && !casesTotem(t).some(([x, y]) => x === p[0] + dx && y === p[1] + dy)) return null;
   const autres = casesTotems(T.filter((_, k) => k !== i));
-  if (!casesTotem(n).every(([x, y]) => avant.has(cle(x, y)) || (placeTotem(E, I, x, y) && !autres.has(cle(x, y))))) return null;
+  // une clé découverte reste à découvert : un totem ne revient jamais sur sa case
+  if (!casesTotem(n).every(([x, y]) => avant.has(cle(x, y)) || (placeTotem(E, I, x, y) && !autres.has(cle(x, y)) && !CASES_CLES.has(cle(x, y))))) return null;
   return T.map((q, k) => (k === i ? n : q));
 }
+/** les cases des clés (remplies une fois les totems placés) */
+const CASES_CLES = new Set();
 /** l'index du totem qui couvre la case (x, y), ou -1 */
 export const totemEn = (T, x, y) => T.findIndex((p) => casesTotem(p).some(([a, b]) => a === x && b === y));
 /** les totems de départ (20, dix par secteur, espacés) et les deux qui cachent une clé (celle de la porte de leur secteur) */
@@ -135,11 +139,15 @@ function placerTotems() {
     for (const s of SALLES_M1) {
       const q = ['grande', 'fine'].find((k) => secteur(E, ...pieds[k]).has(cle(...devantPorteM1(s))));
       const A = aPied(E, T, ...pieds[q]); if (!q || !A.has(cle(...devantPorteM1(s)))) break;
-      const ok = T.map((t, i) => ({ i, d: Math.hypot(t[0] - pieds[q][0], t[1] - pieds[q][1]) }))
-        .filter(({ i }) => secteur(E, ...pieds[q]).has(cle(...T[i])) && DIR4.some(([dx, dy]) => pousserTotem(T, i, [dx, dy]) && casesTotem(T[i]).some(([x, y]) => A.has(cle(x - dx, y - dy)))))
-        .sort((a, b) => b.d - a.d);
+      // la clé est sous la case du totem contre laquelle on pousse (on la voit juste devant soi)
+      const ok = [];
+      T.forEach((t, i) => {
+        if (!secteur(E, ...pieds[q]).has(cle(...t))) return;
+        for (const [dx, dy] of DIR4) for (const [x, y] of casesTotem(t)) if (A.has(cle(x - dx, y - dy)) && pousserTotem(T, i, [dx, dy], [x - dx, y - dy])) ok.push({ i, case: [x, y], d: Math.hypot(t[0] - pieds[q][0], t[1] - pieds[q][1]) });
+      });
+      ok.sort((a, b) => b.d - a.d);
       if (!ok.length) break;
-      cles.push({ salle: s.id, totem: ok[0].i, secteur: q });
+      cles.push({ salle: s.id, totem: ok[0].i, case: ok[0].case, secteur: q });
     }
     if (cles.length === 2) return { T, cles };
   }
@@ -148,12 +156,17 @@ function placerTotems() {
 const PLACE = placerTotems();
 /** les coins des totems au départ */
 export const TOTEMS = PLACE.T;
-/** les deux clés : sous quel totem, pour quelle porte (salle), dans quel secteur */
+/** les deux clés : sous quel totem, sur quelle case, pour quelle porte (salle), dans quel secteur */
 export const CLES_M1 = PLACE.cles;
+for (const c of CLES_M1) CASES_CLES.add(cle(...c.case));
 /** les totems d'un état (au départ s'il n'en a pas encore) */
 export const totemsDe = (E) => E?.totems || TOTEMS;
-/** les clés trouvées : un totem à clé qui a quitté sa place a montré sa clé */
-export const clesTrouvees = (T) => CLES_M1.filter((c) => T[c.totem][0] !== TOTEMS[c.totem][0] || T[c.totem][1] !== TOTEMS[c.totem][1]).map((c) => c.salle);
+/** les clés découvertes : plus aucun totem sur leur case */
+export const clesDecouvertes = (T) => { const occ = casesTotems(T); return CLES_M1.filter((c) => !occ.has(cle(...c.case))); };
+/** les clés ramassées (les portes qu'elles ouvrent : id des salles) */
+export const clesPrises = (E) => Object.keys(E?.clesM1 || {}).filter((k) => E.clesM1[k]);
+/** les clés qu'on voit par terre : découvertes, pas encore ramassées */
+export const clesVisibles = (E) => clesDecouvertes(totemsDe(E)).filter((c) => !E?.clesM1?.[c.salle]);
 
 /* ---------------- les salles du mur ---------------- */
 /** l'arc (en cases) d'une case depuis le début de la salle */
@@ -280,6 +293,8 @@ export function construireNiveauM1(world) {
     if (L.chaines) L.chaines.forEach(([x, y], i) => { r.set(x, y, T.BLOCK); r.object(x, y, { use: (api) => api.game.horloge?.chaine(i) }); });
     world.maps[id] = cartes[s.id] = r;
   }
+  // les deux clés sous les totems : on les ramasse une fois découvertes
+  for (const c of CLES_M1) m.object(...c.case, { use: (api) => api.game.horloge?.ramasserCleM1(c.salle) });
   // le mécanisme central
   for (const [x, y] of [...LEVIERS_M1.map((L) => caseRH(...L.rh)), ...casesMecanisme()]) m.object(x, y, { use: (api) => api.game.horloge?.utiliser(x, y) });
   appliquer(m, E);

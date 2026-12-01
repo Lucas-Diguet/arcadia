@@ -1318,7 +1318,7 @@ for (const l of Object.values(lieux).flat()) {
       'horloge, étage -1 : plus de levier, les aiguilles ne bougent pas ; la grande mène à la porte des contrepoids, la fine à celle des balanciers');
     const T0 = M1.TOTEMS, occ = M1.casesTotems(T0);
     ok(T0.length >= 18 && occ.size === 4 * T0.length && M1.CLES_M1.length === 2 && new Set(M1.CLES_M1.map((c) => c.salle)).size === 2
-      && M1.clesTrouvees(T0).length === 0,
+      && M1.clesDecouvertes(T0).length === 0,
       `horloge, étage -1 : ${T0.length} totems de deux cases sur deux, sans se chevaucher ; deux clés dessous, une par porte, cachées au départ`);
     // chaque clé : depuis le pied de l'échelle de son secteur, on atteint le totem et on le pousse ; la porte s'ouvre et on y entre
     const cleOk = M1.CLES_M1.every((c) => {
@@ -1326,10 +1326,18 @@ for (const l of Object.values(lieux).flat()) {
       return [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => M1.casesTotem(t).some(([x, y]) => {
         const p = [x - dx, y - dy]; if (!A.has(p.join(','))) return false;
         const T2 = M1.pousserTotem(T0, c.totem, [dx, dy], p);
-        return T2 && M1.clesTrouvees(T2).includes(c.salle) && M1.aPied(E, T2, ...pied(c.secteur, E)).has(M1.devantPorteM1(M1.SALLES_M1.find((s) => s.id === c.salle)).join(','));
+        if (!T2 || !M1.clesDecouvertes(T2).some((k) => k.salle === c.salle)) return false;
+        // la clé est par terre, juste devant soi ; on la ramasse, puis on va jusqu'à la porte
+        const E2 = { ...E, totems: T2 }, vue = M1.clesVisibles(E2).find((k) => k.salle === c.salle);
+        const devant = vue && N4.some(([a, b]) => M1.aPied(E, T2, ...pied(c.secteur, E)).has((vue.case[0] + a) + ',' + (vue.case[1] + b)));
+        const E3 = { ...E2, clesM1: { [c.salle]: true } };
+        return devant && M1.clesPrises(E3).includes(c.salle) && !M1.clesVisibles(E3).length && M1.aPied(E, T2, ...pied(c.secteur, E)).has(M1.devantPorteM1(M1.SALLES_M1.find((s) => s.id === c.salle)).join(','));
       }));
     });
-    ok(cleOk, 'horloge, étage -1 : chaque clé se trouve en poussant son totem depuis l\'échelle de son secteur, et la porte reste accessible');
+    ok(cleOk, 'horloge, étage -1 : chaque clé apparaît par terre en poussant son totem depuis l\'échelle de son secteur ; on la ramasse, et la porte reste accessible');
+    ok(M1.CLES_M1.every((c) => T0.every((t, i) => i === c.totem || [[1, 0], [-1, 0], [0, 1], [0, -1]].every(([dx, dy]) => { const T2 = M1.pousserTotem(T0, i, [dx, dy]); return !T2 || !M1.casesTotems(T2).has(c.case.join(',')) || M1.casesTotems(T0).has(c.case.join(',')); }))),
+      'horloge, étage -1 : un totem ne vient jamais recouvrir une clé découverte');
+    ok(M1.SALLES_M1.map((s) => s.objet).sort().join() === 'cle2,cle3', 'horloge, étage -1 : au bout des deux salles, les deux clés de la grande porte');
     ok(!M1.pousserTotem(T0, 0, [1, 0], [T0[0][0] - 5, T0[0][1]]) && T0.every((t, i) => [[1, 0], [-1, 0], [0, 1], [0, -1]].every(([dx, dy]) => { const T2 = M1.pousserTotem(T0, i, [dx, dy]); return !T2 || M1.casesTotems(T2).size === occ.size; })),
       'horloge, étage -1 : on ne pousse un totem qu\'en étant collé à lui, et deux totems ne se chevauchent jamais');
     {
@@ -1358,6 +1366,18 @@ for (const l of Object.values(lieux).flat()) {
     const m2 = world.maps[N2.HORLOGE2], B = N1.boutsEscalier();
     ok(m2 && m2.warpAt(...N2.PORTE2)?.map === N1.ESCALIER && N2.HORLOGES2.every((q, i) => N2.casesAig2(q, q.h).every(([x, y]) => walkable(m2.get(x, y)))),
       'horloge, étage 2 : la porte ramène en haut de l\'escalier ; les aiguilles sont praticables à leur heure');
+    // la salle des piliers : de la porte à l'ascenseur, tout le tour de la tour, en marchant et en sautant
+    const A = await import('../testodyssee/js/horloge-anneau.js'), P = A.planAnneau(), mA = world.maps[A.ANNEAU];
+    const d = A.distances(P, ...P.depart), tour = Math.PI * (A.R_IN + A.R_OUT);
+    const sauts = [...P.piliers].map((k) => k.split(',').map(Number)).some(([x, y]) => N4.some(([dx, dy]) => A.pasAnneau(P, x, y, dx, dy)?.saut));
+    ok(d.get(P.fin.join(',')) >= 0.75 * tour && sauts && [...d.keys()].every((k) => { const [x, y] = k.split(',').map(Number); return walkable(mA.get(x, y)); }),
+      `horloge, étage 2 : salle des piliers, ${d.get(P.fin.join(','))} pas de la porte à l'ascenseur (le tour fait ${Math.round(tour)} cases), avec des sauts`);
+    ok(m2.warpAt(...N2.PORTE_ANNEAU)?.map === A.ANNEAU && mA.warpAt(...P.porte.case)?.map === N2.HORLOGE2 && (() => { const w = m2.warpAt(...N2.PORTE_ANNEAU); return P.piliers.has(w.x + ',' + w.y) && d.has(w.x + ',' + w.y) && N4.some(([a, b]) => P.porte.case[0] + a === w.x && P.porte.case[1] + b === w.y); })()
+      && mA.objectAt(...P.ascenseur.case) && world.maps[A.BOSS]?.warpAt(world.maps[A.BOSS].exitX, world.maps[A.BOSS].exitY)?.map === A.ANNEAU,
+      'horloge, étage 2 : la porte de l\'arrivée mène à la salle des piliers ; au bout, l\'ascenseur monte au sommet, qui ramène en bas');
+    // jamais deux cases de vide sautées, jamais de saut en diagonale, jamais par-dessus un mur
+    ok([...P.piliers].every((k) => { const [x, y] = k.split(',').map(Number); return N4.every(([dx, dy]) => { const q = A.pasAnneau(P, x, y, dx, dy); return !q || Math.abs(q.x - x) + Math.abs(q.y - y) <= 2 && (!q.saut || A.dansAnneau(x + dx, y + dy)); }); }),
+      'horloge, étage 2 : on saute par-dessus une seule case de vide, tout droit, jamais par-dessus un mur');
   }
 }
 

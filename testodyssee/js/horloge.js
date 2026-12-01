@@ -8,7 +8,7 @@
 // avec elle, mais ne peut pas tirer le levier lui-même : seul, on ne quitte pas le quai.
 // Les salles sont dans l'épaisseur du mur, en secteurs de couronne, labyrinthes à rambardes (façon Tour Carillon) :
 // la salle est fait le tour par le bas jusqu'à l'ouest (la clé de la grille au fond) ; la salle ouest monte jusqu'au nord,
-// où une grille fermée mène à la salle nord (la clé du mécanisme au fond). Le mécanisme, sur la barre du pivot, brise
+// où une grille fermée mène à la salle nord (l'écrou du mécanisme au fond). Le mécanisme, sur la barre du pivot, brise
 // les deux blocs, puis fait monter ou descendre l'horloge (étage 1 : horloge-n1.js, étage -1 : horloge-m1.js).
 // Logique sans DOM ici ; le dessin est dans horloge-vue.js, les règles du jeu dans horloge-jeu.js.
 import { room } from '../../odyssee/js/world/interiors.js';
@@ -116,7 +116,7 @@ const PF_CASES = new Map([...PLATEFORMES, ...PLATEFORMES1].map((p) => [p.id, ban
 export const casesPlateforme = (id) => PF_CASES.get(id);
 
 /** l'état de départ : les deux grandes aiguilles sur six heures (vers le quai), la petite sur trois heures, les blocs en place */
-export const depart = () => ({ grande: 6, fine: 6, petite: 3, niv: 0, cle1: false, cle: false, blocs: true, tq: {}, grilles: {}, piece: false, cle2: false, poids: null });
+export const depart = () => ({ grande: 6, fine: 6, petite: 3, niv: 0, cle1: false, cle: false, blocs: true, tq: {}, grilles: {}, cle3: false, cle2: false, clesM1: {}, poids: null });
 export const AIGUILLES = ['grande', 'fine', 'petite'];
 
 /** ce qu'il y a dans une case de l'étage n : { quoi: 'pf', id } ou { quoi: 'aiguille', sur: [aiguilles] } ou null (le

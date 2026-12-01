@@ -38,7 +38,7 @@ export class TestGame extends Game {
     super(...a);
     // pas d'ambiance de grotte d'Odyssée (chauves-souris, cristaux qui scintillent, poussière, gouttes) dans les donjons du labo
     const v = this.vie, grotte = v.grotteAmbiance.bind(v);
-    v.grotteAmbiance = (on) => grotte(on && !this.mapObj?.donjon);
+    v.grotteAmbiance = (on) => grotte(on && !this.mapObj?.donjon && !this.mapObj?.id?.startsWith('labo:horloge'));
   }
   save() { return true; }
 

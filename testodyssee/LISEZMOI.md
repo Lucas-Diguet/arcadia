@@ -251,9 +251,10 @@ On entre dans la tour par le vestibule (`VESTIBULE`, au sud dans l'épaisseur du
 tube de cuivre qui le barre de droite à gauche (`TUBE_Y`), jusqu'à la porte du fond (`V_PORTE`, on y entre en marchant). La salle est est en deux moitiés (`est` et
 `est2`) reliées par ce tube : on s'y glisse par sa bouche, au bout de chaque moitié, contre le mur d'extrémité (`auBout`, `entrerTube`), on y est dessiné en hauteur, on n'en descend
 pas au milieu, et l'on ressort dans l'autre moitié. Au fond de la seconde, la clé de la grille (`cle1`). La salle ouest monte jusqu'au nord :
-une grille fermée à clé y mène à la salle nord, où attend la clé du mécanisme (`cle`). Le mécanisme se prend depuis le
-bout d'une aiguille, contre la barre (`casesMecanisme`) : la clé brise les deux blocs, puis il fait monter ou descendre
-l'horloge (les aiguilles tournent de plus en plus vite, puis le décor glisse) : vers l'étage 1 (l'étage -1 est à venir).
+une grille fermée à clé y mène à la salle nord, où attend l'écrou du mécanisme (`cle`) : sans lui, le mécanisme dit qu'il lui
+manque un morceau. Le mécanisme se prend depuis le bout d'une aiguille, contre la barre (`casesMecanisme`) : l'écrou
+remis, il brise les deux blocs, puis fait monter ou descendre l'horloge librement, d'un étage à l'autre entre -1 et 1
+(les aiguilles tournent de plus en plus vite, puis le décor glisse).
 Tout ce qui fait sortir d'une salle (paillasson vers la plateforme, bout du tube, grille, coffre) est au bout de la salle,
 contre le mur d'extrémité (`auBout`, le couloir y est creusé). De partout dans un labyrinthe, on peut revenir à sa porte (la grille fermée et le tube ne comptent pas comme des sorties).
 En mode test, « Aller à une salle » liste les lieux de la tour (`salles` de `js/horloge-jeu.js`).
@@ -294,24 +295,27 @@ dessinés par `python3 tools/pixelforge/horloge.py` (`img/horloge/`).
 
 ### La Tour de l'Horloge, étage -1
 
-`js/horloge-m1.js` (`labo:horloge:-1`). Le mécanisme y descend depuis l'étage 0 ; pour monter à l'étage 1, il lui faut la
-pièce trouvée ici (`piece`). Les aiguilles sont posées sur un sol de pierre (`rSol`) : on marche sur leur dessus, mais on
+`js/horloge-m1.js` (`labo:horloge:-1`). Le mécanisme y descend depuis l'étage 0. Les aiguilles sont posées sur un sol de pierre (`rSol`) : on marche sur leur dessus, mais on
 ne passe de l'une au sol (ou l'inverse) que par son échelle, accrochée du côté où elle tourne (`echelle`, `pasM1`) ; on ne
 se sert du mécanisme que debout sur une aiguille. Plus de levier : la grande reste à 1 h et la fine à 7 h (`arrivee`,
 `bornes`), elles coupent la salle en deux secteurs, celui de la grande mène à la porte des contrepoids, celui de la fine à
-celle des balanciers. Les deux portes sont fermées à clé. Vingt totems de pierre de deux cases sur deux (`TOTEMS`, état
+celle des balanciers. Les deux portes sont fermées à clé. Vingt totems de pierre noire de deux cases sur deux (`TOTEMS`, état
 `totems`, dessinés par `totem` de `js/horloge-vue.js`) se poussent avec Force (`pousserTotem`, action `totem`, l'hôte
 décide ; jamais sur une aiguille, ni contre le pivot, ni au pied d'une échelle ou devant une porte : `interditTotems`).
-Sous deux d'entre eux, une clé (`CLES_M1`, une par secteur, poussable dès l'arrivée) : déplacer le totem la montre et
-ouvre la porte de son secteur (`clesTrouvees`). Pas de dresseur à cet étage.
-Salle des contrepoids (porte à 3 h, la pièce au bout) : trois fosses en travers, quatre chaînes qui échangent deux poids
+Sous deux d'entre eux, une clé (`CLES_M1`, une par secteur, poussable dès l'arrivée) : déplacer le totem la découvre par
+terre, juste devant soi (`clesDecouvertes`, `clesVisibles`, dessinée par `clef` de `js/horloge-vue.js`) ; on la ramasse
+(`ramasserCleM1`, action `cleM1`, état `clesM1`) et elle ouvre la porte de son secteur (`clesPrises`). Un totem ne revient
+jamais sur une clé découverte. Pas de dresseur à cet étage.
+Salle des contrepoids (porte à 3 h, une clé de la grande porte au bout, `cle3`) : trois fosses en travers, quatre chaînes qui échangent deux poids
 (`CHAINES`, état `poids`, au moins trois chaînes à tirer, jamais coincé : `resoudreContrepoids`). Salle des balanciers
-(porte à 9 h, la clé de la grande porte `cle2` au bout) : des murs percés d'une ouverture que balaie un balancier, au même
+(porte à 9 h, l'autre clé de la grande porte `cle2` au bout) : des murs percés d'une ouverture que balaie un balancier, au même
 rythme chez tous (l'heure de l'ordinateur, `balancier`) ; touché, on revient au début.
 
 ### La Tour de l'Horloge, étage 2 (à trois)
 
-`js/horloge-n2.js` (`labo:horloge:2`), derrière la grande porte de l'escalier, ouverte par la clé du -1 (`cle2`). Cinq
+`js/horloge-n2.js` (`labo:horloge:2`), derrière la grande porte de l'escalier, ouverte par les deux clés du -1 (`cle2`, `cle3`).
+Tout autour, le mur rond de la tour (`CENTRE2`, `R_MUR2`, `murRond` de `js/horloge2-vue.js`), et un passage de pierre de
+chaque porte jusqu'au mur. Cinq
 petites horloges au-dessus du vide (`HORLOGES2`), une aiguille chacune, de couleur (dessin `js/horloge2-vue.js`), qui
 tourne d'une heure à chaque coup de son levier (état `h2`, l'hôte décide) en emportant ceux qui sont dessus
 (`emporter2`) ; chacune ne va qu'entre deux heures (`de`, `a`) et ne passe ni sur une plateforme ni sur une autre
@@ -320,7 +324,15 @@ aiguille (`tourner2`). Quand le bout d'une aiguille touche celui d'une autre, on
 l'entrée à l'arrivée passe par les cinq horloges dans l'ordre : il faut un joueur à l'entrée, un sur la plateforme de
 l'est (on y va par l'horloge 1) et un qui voyage. `resoudre(n)` explore tout : seul ou à deux, on n'arrive jamais ; à
 trois, si (vérifié par `test-testodyssee.mjs`). À l'arrivée, le grand levier (`pont`) met en marche les monte-charges
-de l'entrée et de l'est, et le coffre donne le Rouage du Temps ; l'étage 3 est à venir.
+de l'entrée et de l'est, et une porte dans le mur (`PORTE_ANNEAU`) mène à la salle des piliers.
+
+La salle des piliers (`js/horloge-anneau.js`, `labo:horloge:2:anneau`, dessin `js/horloge-anneau-vue.js`) : une seule salle
+dans l'épaisseur du mur, en anneau, qui fait tout le tour de la tour ; un mur en travers sépare la porte de l'ascenseur.
+Pas de sol : des piliers moussus au-dessus du vide. On marche d'un pilier à un pilier collé, on saute tout droit par-dessus
+une seule case de vide (`pasAnneau`) ; on ne tombe jamais. Labyrinthe : carrefours toutes les trois cases, reliés par un
+pilier sur l'une des deux cases entre eux (arbre tiré au hasard, quelques boucles, `planAnneau`), vérifié par
+`test-testodyssee.mjs` (de la porte à l'ascenseur, au moins les trois quarts du tour). Au bout, l'ascenseur
+(`ascenseurAnneau`) monte au sommet (`labo:horloge:boss`), la salle du boss, encore vide.
 
 ### Le Musée des Dunes (scène du sceptre)
 

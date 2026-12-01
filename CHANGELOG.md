@@ -1,5 +1,15 @@
 # Journal des versions — Arcadia
 
+## 6.63 — 1er décembre 2026
+- **TestOdyssée** — Tour de l'Horloge :
+  - Au fond de la salle nord, on trouve maintenant l'écrou du mécanisme central. Sans lui, le mécanisme dit qu'il lui manque un morceau.
+  - L'horloge monte et descend librement entre les étages -1, 0 et 1.
+  - Étage -1 : les totems sont en pierre noire. Les clés sont vraiment posées par terre sous deux d'entre eux, et il faut les ramasser.
+  - Les deux salles de l'étage -1 donnent chacune une clé de la grande porte : il faut les deux pour l'ouvrir.
+  - Étage 2 : le mur rond de la tour se voit tout autour. Depuis l'arrivée, une porte mène à la salle des piliers, qui fait tout le tour de la tour : on saute de pilier en pilier au-dessus du vide jusqu'à l'ascenseur du sommet.
+  - Le sommet attend son boss.
+  - Plus de chauves-souris ni d'effets de grotte dans la tour.
+
 ## 6.62 — 26 novembre 2026
 - **TestOdyssée** — Tour de l'Horloge :
   - Plus aucun dresseur dans la tour.

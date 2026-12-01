@@ -2,7 +2,7 @@
 // cadrans au fond du vide, chacun avec sa barre de pivot et son aiguille de couleur (la même que son levier), les trois
 // plateformes de pierre, les leviers, les monte-charges et le grand levier de l'arrivée.
 import * as THREE from 'three';
-import { HORLOGES2, PLATEFORMES2, LEVIERS2, LEVIER_PONT, MONTE, L_AIG } from './horloge-n2.js';
+import { HORLOGES2, PLATEFORMES2, LEVIERS2, LEVIER_PONT, MONTE, L_AIG, CENTRE2, R_MUR2, PORTE2, PORTE_ANNEAU } from './horloge-n2.js';
 
 const mat = (c) => new THREE.MeshBasicMaterial({ color: c });
 /** la couleur de chaque horloge (aiguille, bague du pivot, manche de son levier) */
@@ -56,7 +56,31 @@ export function creerHorloge2() {
     for (const [a, b] of [[0.05, 0.05], [0.85, 0.05], [0.05, 0.85], [0.85, 0.85]]) G.add(pave(x + a, x + a + 0.1, 0, 2.4, z + b, z + b + 0.1, '#5a4a2a', '#3a2e18'));
     G.add(pave(x + 0.05, x + 0.95, 2.3, 2.45, z + 0.05, z + 0.95, '#7a6a40', '#4a3e22'));
   }
+  murRond(G);
   return { G, aig };
+}
+/** hauteur du mur à l'angle a : haut au fond (nord), bas devant (sud, du côté de la caméra) */
+const hautMur = (a) => { const devant = -Math.cos(a); return devant > 0.35 ? 0.6 : 2.4 + 4.2 * Math.max(0, -devant + 0.35); };
+/** le mur rond de la tour, du fond du vide jusqu'au-dessus des plateformes ; un passage de pierre mène de chaque porte au mur */
+function murRond(G) {
+  const [cx, cz] = CENTRE2, N = 120, ep = 3;
+  for (let i = 0; i < N; i++) {
+    const a = (i / N) * Math.PI * 2, h = hautMur(a), rm = R_MUR2 + ep / 2;
+    const g = new THREE.BoxGeometry(ep, h + 9, (Math.PI * 2 * (R_MUR2 + ep)) / N + 0.06); g.translate(0, (h - 9) / 2, 0);
+    const b = new THREE.Mesh(g, [mat('#2e2a26'), mat('#2e2a26'), mat(i % 2 ? '#5e564a' : '#665e52'), mat('#050405'), mat('#4e463c'), mat('#4e463c')]);
+    b.position.set(cx + Math.sin(a) * rm, 0, cz - Math.cos(a) * rm); b.rotation.y = Math.PI / 2 - a; G.add(b);
+  }
+  for (const [x, z] of [PORTE2, PORTE_ANNEAU]) {
+    const vx = x + 0.5 - cx, vz = z + 0.5 - cz, d = Math.hypot(vx, vz), ux = vx / d, uz = vz / d, L = R_MUR2 + 0.6 - d + 0.5;
+    const pas = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.6, L).translate(0, -0.3, L / 2 - 0.5), [mat('#4a4236'), mat('#4a4236'), mat('#8c8270'), mat('#050405'), mat('#4a4236'), mat('#4a4236')]);
+    pas.position.set(x + 0.5, 0, z + 0.5); pas.rotation.y = Math.atan2(ux, uz); G.add(pas);
+    // la porte dans le mur : encadrement de laiton, battants sombres, seuil rouge
+    const P = new THREE.Group(); P.position.set(cx + ux * (R_MUR2 + 0.1), 0, cz + uz * (R_MUR2 + 0.1)); P.rotation.y = Math.atan2(ux, uz);
+    P.add(new THREE.Mesh(new THREE.BoxGeometry(1.9, 2.6, 0.2).translate(0, 1.3, 0), mat('#a08040')));
+    P.add(new THREE.Mesh(new THREE.BoxGeometry(1.5, 2.3, 0.24).translate(0, 1.15, -0.02), mat('#1a120c')));
+    G.add(P);
+    G.add(new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.06, 0.9).translate(x + 0.5, 0.02, z + 0.5), mat('#8a3a2a')));
+  }
 }
 /** les aiguilles à l'heure affichée (à virgule pendant qu'elles tournent) */
 export function poserHorloge2(V, heures) { V.aig.forEach((A, i) => { A.rotation.y = -(heures[i] * Math.PI) / 6; }); }

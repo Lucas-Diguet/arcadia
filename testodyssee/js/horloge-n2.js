@@ -8,11 +8,13 @@
 // faut que quelqu'un tire le levier de l'horloge sur laquelle on se tient : un joueur reste à l'entrée, un autre doit
 // gagner la plateforme de l'est (par l'horloge 1), et le troisième fait le voyage. À deux, on n'y arrive pas : la
 // recherche de `resoudre` le vérifie. À l'arrivée, un levier met en marche les monte-charges de l'entrée et de l'est, qui
-// y mènent les autres.
+// y mènent les autres, et une porte dans le mur mène à la salle des piliers (horloge-anneau.js), qui fait tout le tour de
+// la tour jusqu'à l'ascenseur du sommet. Tout autour, le mur rond de la tour (CENTRE2, R_MUR2).
 import { room } from '../../odyssee/js/world/interiors.js';
 import { T } from '../../odyssee/js/world/tiles.js';
 import { HORLOGE, sens } from './horloge.js';
 import { ESCALIER, boutsEscalier } from './horloge-n1.js';
+import { ANNEAU, construireAnneau } from './horloge-anneau.js';
 
 const cle = (x, y) => x + ',' + y;
 const DIR4 = [[1, 0], [-1, 0], [0, 1], [0, -1]];
@@ -39,8 +41,10 @@ export const LEVIERS2 = [
   { pf: 'entree', k: 1, place: [27, 41] }, { pf: 'entree', k: 3, place: [27, 43] }, { pf: 'entree', k: 5, place: [35, 41] },
   { pf: 'est', k: 2, place: [40, 30] }, { pf: 'est', k: 4, place: [40, 37] },
 ];
-/** la porte (retour à l'escalier), le levier des monte-charges, les monte-charges, le coffre */
-export const PORTE2 = [31, 45], LEVIER_PONT = [5, 2], MONTE = { entree: [35, 43], est: [39, 38] }, COFFRE2 = [13, 2];
+/** la porte (retour à l'escalier), le levier des monte-charges, les monte-charges, la porte de la salle des piliers */
+export const PORTE2 = [31, 45], LEVIER_PONT = [5, 2], MONTE = { entree: [35, 43], est: [39, 38] }, PORTE_ANNEAU = [9, 0];
+/** le mur rond de la tour à cet étage : son centre et le rayon de sa face intérieure (toutes les plateformes dedans) */
+export const CENTRE2 = [18.5, 24.4], R_MUR2 = 28;
 export const depart2 = () => HORLOGES2.map((q) => q.h);
 
 const heureN = (h) => ((h % 12) + 12) % 12;
@@ -123,8 +127,8 @@ export function construireNiveau2(world, E) {
   m.zone(0, 0, W2 - 1, H2 - 1, { name: 'Tour de l\'Horloge, étage 2', music: 'dmhh' });
   m.horloge2 = true;
   for (const [x, y] of [...LEVIERS2.map((L) => L.place), LEVIER_PONT, ...Object.values(MONTE)]) m.object(x, y, { use: (api) => api.game.horloge?.utiliser2(x, y) });
-  m.prop('coffre', ...COFFRE2);
-  m.object(...COFFRE2, { use: (api) => api.game.horloge?.coffre2() });
+  const arrivee = construireAnneau(world, { map: HORLOGE2, x: PORTE_ANNEAU[0], y: PORTE_ANNEAU[1] + 1, dir: 'down' });
+  m.warp(...PORTE_ANNEAU, { map: ANNEAU, ...arrivee, step: true });
   const B = boutsEscalier();
   m.warp(...PORTE2, { map: ESCALIER, x: B.haut[0], y: B.haut[1], dir: 'down', step: true });
   m.sign(33, 40, 'ÉTAGE DES CINQ HORLOGES\nUne aiguille ne tourne que si l\'on tire son levier.\nIl faudra être trois.');
@@ -133,9 +137,9 @@ export function construireNiveau2(world, E) {
 }
 /** les cases praticables selon l'heure des cinq aiguilles (le vide ailleurs) */
 export function appliquer2(m, E) {
-  const H = E.h2 || depart2(), ch = [], obs = new Set([...LEVIERS2.map((L) => cle(...L.place)), cle(...LEVIER_PONT), ...Object.values(MONTE).map((c) => cle(...c)), cle(...COFFRE2), cle(33, 40)]);
+  const H = E.h2 || depart2(), ch = [], obs = new Set([...LEVIERS2.map((L) => cle(...L.place)), cle(...LEVIER_PONT), ...Object.values(MONTE).map((c) => cle(...c)), cle(33, 40)]);
   for (let y = 0; y < H2; y++) for (let x = 0; x < W2; x++) {
-    const porte = x === PORTE2[0] && y === PORTE2[1], c = !porte && case2(H, x, y);
+    const porte = (x === PORTE2[0] && y === PORTE2[1]) || (x === PORTE_ANNEAU[0] && y === PORTE_ANNEAU[1]), c = !porte && case2(H, x, y);
     const t = porte ? T.MAT : c && !obs.has(cle(x, y)) ? T.FLOOR : T.BLOCK;
     if (m.get(x, y) !== t) { m.set(x, y, t); ch.push([x, y]); }
   }

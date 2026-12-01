@@ -7,7 +7,7 @@ import * as THREE from 'three';
 import { C, R_PIVOT, R_MUR, R_MUR2, PLATEFORMES, SALLES_PF, BLOCS, R_BLOC, NIVEAUX, casesPlateforme, placeLevier, placePorte, placeSortie, sens } from './horloge.js';
 import { sallesEtage1, portePf } from './horloge-n1.js';
 import { creerAiguille } from './horloge-aiguilles.js';
-import { R_SOL, BAS_SOL, SALLES_M1, porteM1, echelle, TOTEMS } from './horloge-m1.js';
+import { R_SOL, BAS_SOL, SALLES_M1, porteM1, echelle, TOTEMS, CLES_M1 } from './horloge-m1.js';
 
 /** profondeur du cadran */
 export const FOND = -7;
@@ -92,6 +92,7 @@ export function creerHorloge(n = 0) {
   const portes = n === 0 ? SALLES_PF().map(placePorte) : n === -1 ? SALLES_M1.map(porteM1) : sallesEtage1().flatMap(({ s }) => [portePf(s.pfDe, 1), portePf(s.pfA, -1)]);
   for (const [x, z] of portes) decor.add(porteMur(Math.atan2(x + 0.5 - CX, -(z + 0.5 - CZ)), n === -1 ? R_SOL + 0.25 : undefined, n === -1 ? -BAS_SOL : 0));
   const totems = n === -1 ? TOTEMS.map((t, i) => { const T = totem(i); decor.add(T); return T; }) : [];
+  const cles = n === -1 ? CLES_M1.map((c) => { const K = clef(); K.position.set(c.case[0] + 0.5, -BAS_SOL + 0.12, c.case[1] + 0.5); K.visible = false; decor.add(K); return { K, c }; }) : [];
   if (n === -1) etageMoinsUn(decor, aig);
   // les plateformes : une dalle de pierre par case ; les îlots de l'étage 1 sur un pilier qui monte du fond
   for (const P of N0.plateformes) {
@@ -118,12 +119,12 @@ export function creerHorloge(n = 0) {
     for (let i = 0; i < 10; i++) { const e = new THREE.Mesh(new THREE.DodecahedronGeometry(0.35 + (i % 3) * 0.12, 0), mat(i % 2 ? '#8a8276' : '#6a6458')); e.visible = false; e.userData.v = [Math.cos(i * 2.4) * 3, 4 + (i % 4), Math.sin(i * 2.4) * 3]; B.add(e); eclats.push(e); }
     decor.add(B); return { B, entier, eclats };
   });
-  return { G, decor, aig, blocs, totems, n };
+  return { G, decor, aig, blocs, totems, cles, n };
 }
 
 /** les couleurs des totems : pierre, peinture des visages */
-const PIERRES = [['#8a7a62', '#5e5242'], ['#7a7468', '#524e46'], ['#8e7258', '#604c3a'], ['#6e7a6c', '#4a5248']];
-const PEINTURES = ['#b8402e', '#2e6ab0', '#d8a030', '#3a8a4a', '#e8e0c8'];
+const PIERRES = [['#2c2a2e', '#18171a'], ['#302d2a', '#1a1816'], ['#28282c', '#161618'], ['#2e2b30', '#19171b']];
+const PEINTURES = ['#3e3a40', '#46424a', '#3a3638', '#4a464c', '#424044'];
 /** un totem de pierre sur deux cases sur deux (son coin en 0, 0) : socle, trois têtes sculptées empilées, ailes au sommet */
 function totem(i) {
   const T = new THREE.Group(), [clair, sombre] = PIERRES[i % PIERRES.length], y0 = -BAS_SOL;
@@ -136,8 +137,8 @@ function totem(i) {
     // le visage, tourné vers le bas de l'écran : deux yeux peints, un nez, une bouche
     const z = 2 - m + 0.01, ym = y0 + (b + h) / 2, c = k % 2 ? p2 : p1;
     for (const x of [0.62, 1.38]) {
-      T.add(pave(x - 0.2, x + 0.2, ym + 0.08, ym + 0.3, z - 0.02, z + 0.05, '#f0e8d0', '#e8e0c8'));
-      T.add(pave(x - 0.08, x + 0.08, ym + 0.12, ym + 0.26, z + 0.04, z + 0.08, '#1a1410', '#1a1410'));
+      T.add(pave(x - 0.2, x + 0.2, ym + 0.08, ym + 0.3, z - 0.02, z + 0.05, '#5a5660', '#4a4650'));
+      T.add(pave(x - 0.08, x + 0.08, ym + 0.12, ym + 0.26, z + 0.04, z + 0.08, '#08080a', '#08080a'));
     }
     T.add(pave(0.9, 1.1, ym - 0.15, ym + 0.12, z - 0.02, z + 0.14, clair, sombre));
     T.add(pave(0.55, 1.45, ym - 0.36, ym - 0.22, z - 0.02, z + 0.06, c, c));
@@ -145,6 +146,17 @@ function totem(i) {
   for (const s of [-1, 1]) T.add(pave(s < 0 ? -0.35 : 1.6, s < 0 ? 0.4 : 2.35, y0 + 2.55, y0 + 2.85, 0.75, 1.25, p1, sombre));
   T.add(pave(0.7, 1.3, y0 + 3.1, y0 + 3.45, 0.7, 1.3, p2, sombre));
   return T;
+}
+
+/** une clé de fer posée par terre : anneau, tige et panneton, avec un éclat doré pour qu'on la voie */
+function clef() {
+  const K = new THREE.Group(), fer = mat('#c8a850'), lueur = new THREE.Mesh(new THREE.CircleGeometry(0.42, 20).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#f0d070', transparent: true, opacity: 0.25, depthWrite: false }));
+  lueur.position.y = -0.1; K.add(lueur);
+  const anneau = new THREE.Mesh(new THREE.TorusGeometry(0.13, 0.045, 6, 14), fer); anneau.rotation.x = -Math.PI / 2; anneau.position.set(-0.2, 0, 0); K.add(anneau);
+  K.add(pave(-0.08, 0.3, -0.03, 0.03, -0.035, 0.035, '#d8b860', '#a08040'));
+  K.add(pave(0.18, 0.24, -0.03, 0.03, 0.03, 0.14, '#d8b860', '#a08040'));
+  K.add(pave(0.26, 0.31, -0.03, 0.03, 0.03, 0.11, '#d8b860', '#a08040'));
+  return K;
 }
 
 /** étage -1 : un sol de dalles sous les aiguilles, le pied du mur (plus épais) tout autour, et une échelle accrochée à
@@ -190,6 +202,9 @@ export function poserHorloge(H, D) {
     if (!T.userData.pose) { T.position.set(t[0], 0, t[1]); T.userData.pose = true; return; }
     T.position.x += (t[0] - T.position.x) * 0.2; T.position.z += (t[1] - T.position.z) * 0.2;
   });
+  // les clés découvertes, pas encore ramassées : elles tournent doucement sur place
+  const vues = new Set((D.clesM1 || []).map((c) => c.salle)), t = performance.now() / 1000;
+  for (const { K, c } of H.cles || []) { K.visible = vues.has(c.salle); if (K.visible) { K.rotation.y = t * 1.5; K.position.y = -BAS_SOL + 0.15 + Math.sin(t * 3) * 0.04; } }
   const c = D.casse || 0;
   for (const { B, entier, eclats } of H.blocs) {
     B.visible = !!D.blocs;

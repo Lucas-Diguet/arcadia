@@ -9,8 +9,10 @@ import { ESCALIER, SALLES1, salle1Id, salles1, hauteurEscalier, caseEscalier, pa
 import { creerHorloge, poserHorloge } from './horloge-vue.js';
 import { HORLOGE2, HORLOGES2, PLATEFORMES2, LEVIERS2, LEVIER_PONT, MONTE, PORTE2, depart2, tourner2, emporter2, appliquer2, surPf, case2 } from './horloge-n2.js';
 import { creerHorloge2, poserHorloge2, NOMS_COULEURS2 } from './horloge2-vue.js';
-import { HORLOGE_M1, SALLES_M1, salleM1Id, devantPorteM1, porteM1, pasM1, BAS_SOL, balancier, appliquerSallesM1, CHAINES_DEPART, totemsDe, totemEn, pousserTotem, clesTrouvees } from './horloge-m1.js';
+import { HORLOGE_M1, SALLES_M1, salleM1Id, devantPorteM1, porteM1, pasM1, BAS_SOL, balancier, appliquerSallesM1, CHAINES_DEPART, totemsDe, totemEn, pousserTotem, clesPrises, clesVisibles } from './horloge-m1.js';
 import { creerEscalier } from './horloge-escalier.js';
+import { ANNEAU, BOSS, planAnneau, pasAnneau } from './horloge-anneau.js';
+import { creerAnneau } from './horloge-anneau-vue.js';
 import { ASSETS } from '../../odyssee/js/assets.js';
 import { monName } from '../../odyssee/js/core/mon.js';
 
@@ -60,7 +62,7 @@ export class Horloge {
     };
     // le sol et les murs de la carte ne se dessinent pas : seulement les volumes de l'horloge
     const render = v.render.bind(v);
-    v.render = () => { if (this.ici() || this.game.mapObj?.id === ESCALIER || this.game.mapObj?.id === HORLOGE2) for (const c of v.chunks?.values() || []) c.visible = false; render(); };
+    v.render = () => { if (this.ici() || this.game.mapObj?.id === ESCALIER || this.game.mapObj?.id === HORLOGE2 || this.game.mapObj?.id === ANNEAU) for (const c of v.chunks?.values() || []) c.visible = false; render(); };
   }
   /** sur l'escalier : la caméra tourne autour de soi pour regarder dans le sens de la montée (cap), en douceur, et monte
    *  avec la marche (h) ; sur les paliers, elle revient face au nord */
@@ -142,10 +144,21 @@ export class Horloge {
     if (m.id === ESCALIER) { const a = hauteurEscalier(p.x, p.y), b = hauteurEscalier(tx, ty); if (a != null && b != null && Math.abs(a - b) > 1) return arret(); return false; }
     // étage -1 : on ne passe du dessus d'une aiguille au sol (et l'inverse) que par son échelle
     if (m.id === HORLOGE_M1 && this.E && !pasM1(this.E, p.x, p.y, tx, ty)) return arret();
+    // la salle des piliers : on marche d'un pilier à l'autre, on saute par-dessus une case de vide, on ne tombe jamais
+    if (m.id === ANNEAU) {
+      const P = planAnneau();
+      if (egal(P.porte.case, [tx, ty])) return false;
+      const q = pasAnneau(P, p.x, p.y, dx, dy);
+      if (!q) return arret();
+      if (!q.saut) return false;
+      if (g.occupied?.(q.x, q.y)) return arret();
+      p.dir = d; p.move = { fx: p.x, fy: p.y, tx: q.x, ty: q.y, t: 0, dur: 0.42, jump: true }; p.walking = true; g.sound.sfx('ledge');
+      return true;
+    }
     if (m.id === HORLOGE_M1 && this.E) {
       // les portes des salles du mur : fermées à clé, tant que la clé n'est pas sortie de sous son totem
       const s = SALLES_M1.find((q) => egal(porteM1(q), [tx, ty]));
-      if (s && !clesTrouvees(totemsDe(this.E)).includes(s.id)) { arret(); g.ui.say(['Une lourde porte de bois cerclée de fer. Elle est fermée à clé.', 'Les totems de pierre de cette salle cachent peut-être quelque chose.']); return true; }
+      if (s && !clesPrises(this.E).includes(s.id)) { arret(); g.ui.say(['Une lourde porte de bois cerclée de fer. Elle est fermée à clé.', 'Les totems de pierre noire de cette salle cachent peut-être quelque chose.']); return true; }
       // un totem de pierre : on le pousse avec Force
       const i = totemEn(totemsDe(this.E), tx, ty);
       if (i >= 0) { arret(); this.totem(i, [dx, dy]); return true; }
@@ -215,13 +228,19 @@ export class Horloge {
       } finally { g.busy = false; }
       return;
     }
-    const avant = clesTrouvees(totemsDe(this.E));
     if (!pousserTotem(totemsDe(this.E), i, d, [g.player.x, g.player.y])) { g.sound.sfx('bump'); return; }
     this.pousse = true;
     try { await this.demander({ a: 'totem', i, d, p: [g.player.x, g.player.y] }); } finally { this.pousse = false; }
     g.sound.sfx('ledge');
-    const nouv = clesTrouvees(totemsDe(this.E)).filter((k) => !avant.includes(k));
-    for (const k of nouv) { g.sound.sfx('item'); await g.ui.say(['Sous le totem, dans un creux de la pierre, il y avait une clé de fer !', `Elle ouvre la porte de ${SALLES_M1.find((q) => q.id === k).nom.replace(/^La /, 'la ')}.`]); }
+  }
+  /** ramasser une clé par terre (étage -1), découverte en poussant un totem */
+  async ramasserCleM1(id) {
+    const g = this.game;
+    if (!clesVisibles(this.E).some((c) => c.salle === id)) return false;
+    await this.demander({ a: 'cleM1', id });
+    g.sound.sfx('item');
+    await g.ui.say(['Tu ramasses une clé de fer, froide et lourde.', `Elle ouvre la porte de ${SALLES_M1.find((q) => q.id === id).nom.replace(/^La /, 'la ')}.`]);
+    return true;
   }
   /** se glisser dans le tube de cuivre (depuis la salle est) : on arrive dans le vestibule, dans le tube */
   async entrerTube(x, dir) {
@@ -246,6 +265,9 @@ export class Horloge {
       { nom: 'Étage -1 : devant la salle des contrepoids', to: { map: HORLOGE_M1, ...(() => { const [x, y] = devantPorteM1(SALLES_M1[0]); return { x, y, dir: 'up' }; })() } },
       ...SALLES_M1.map((s) => { const c = g.world.maps[salleM1Id(s)]?.planM1.porte.case || [0, 0]; return { nom: 'Étage -1 : ' + s.nom.replace(/^L/, 'l'), to: { map: salleM1Id(s), x: c[0], y: c[1], dir: 'up' } }; }),
       ...Object.entries(PLATEFORMES2).map(([id, P]) => ({ nom: 'Étage 2 : ' + P.nom.replace(/^L/, 'l'), to: { map: HORLOGE2, x: P.r[0] + 2, y: P.r[1] + 2, dir: 'up' } })),
+      { nom: 'Étage 2 : la salle des piliers (début)', to: { map: ANNEAU, x: planAnneau().depart[0], y: planAnneau().depart[1], dir: 'down' } },
+      { nom: 'Étage 2 : la salle des piliers (devant l\'ascenseur)', to: { map: ANNEAU, x: planAnneau().fin[0], y: planAnneau().fin[1], dir: 'up' } },
+      { nom: 'Le sommet (salle du boss)', to: { map: BOSS, x: 9, y: 12, dir: 'up' } },
       { nom: 'L\'escalier (en bas)', to: { map: ESCALIER, x: B.ouest.case[0], y: B.ouest.case[1], dir: 'right' } },
       { nom: 'L\'escalier (en haut, la grande porte)', to: { map: ESCALIER, x: B.haut[0], y: B.haut[1], dir: 'right' } },
     ];
@@ -291,6 +313,7 @@ export class Horloge {
       else this.H2aff = H.slice();
       poserHorloge2(this.vue2.V, this.H2aff);
     }
+    if (g.mapObj?.id === ANNEAU && v.root && this.anneau?.root !== v.root) { v.root.add(creerAnneau()); this.anneau = { root: v.root }; v.scene.background?.set?.('#050806'); }
     if (g.mapObj?.id === ESCALIER && v.root && this.esc?.root !== v.root) { v.root.add(creerEscalier()); this.esc = { root: v.root }; v.scene.background?.set?.('#07060a'); }
     if (!m || !v.root) return;
     if (!this.D) this.D = { ...this.E };
@@ -318,7 +341,7 @@ export class Horloge {
       }
       if (A.t >= 1) { this.anim = null; A.fin(); }
     }
-    this.D.blocs = this.E.blocs; this.D.totems = totemsDe(this.E);
+    this.D.blocs = this.E.blocs; this.D.totems = totemsDe(this.E); this.D.clesM1 = clesVisibles(this.E);
     if (this.anim?.fx === 'casse') this.D.blocs = true;
     // l'horloge qui part vers un autre étage reste visible ici jusqu'à la fin de son tour
     this.D.vueNiv = this.anim?.fx === 'niveau' ? this.anim.depuis : undefined;
@@ -348,10 +371,10 @@ export class Horloge {
       // un bloc de pierre l'arrête : l'aiguille part, bute contre lui et revient
       if (!E2) { E2 = { ...E }; duree = 1.5; fx = 'bute'; s = act.s; quoi = act.quoi; }
     }
-    else if (['cle1', 'cle', 'piece', 'cle2'].includes(act.a) && !E[act.a]) { E2 = { ...E, [act.a]: true }; duree = 0; }
+    else if (['cle1', 'cle', 'cle3', 'cle2'].includes(act.a) && !E[act.a]) { E2 = { ...E, [act.a]: true }; duree = 0; }
     else if (act.a === 'chaine' && act.i >= 0 && act.i < 4) { const b = (E.poids || CHAINES_DEPART).slice(); b[act.i] ^= 1; E2 = { ...E, poids: b }; duree = 0; }
     else if (act.a === 'meca' && E.cle && E.blocs) { E2 = { ...E, blocs: false }; duree = 1.6; fx = 'casse'; }
-    else if (act.a === 'niveau' && E.cle && !E.blocs && (act.s === 1 || act.s === -1) && !((E.niv || 0) + act.s === 1 && !E.piece)) {
+    else if (act.a === 'niveau' && E.cle && !E.blocs && (act.s === 1 || act.s === -1) && true) {
       // vers un étage construit : les aiguilles y arrivent à leur place ; sinon l'horloge fait ses tours et revient
       const n = (E.niv || 0) + act.s, N = NIVEAUX[n];
       E2 = N ? { ...E, niv: n, ...N.arrivee } : { ...E }; duree = 9; fx = 'niveau'; s = act.s;
@@ -362,7 +385,7 @@ export class Horloge {
     }
     else if (act.a === 'pont' && !E.pont) { E2 = { ...E, pont: true }; duree = 0; }
     else if (act.a === 'totem' && Array.isArray(act.d)) { const T2 = pousserTotem(totemsDe(E), act.i, act.d, act.p); if (T2) { E2 = { ...E, totems: T2 }; duree = 0; } }
-    else if (act.a === 'coffre2' && !E.coffre2) { E2 = { ...E, coffre2: true }; duree = 0; }
+    else if (act.a === 'cleM1' && clesVisibles(E).some((c) => c.salle === act.id)) { E2 = { ...E, clesM1: { ...E.clesM1, [act.id]: true } }; duree = 0; }
     else if (act.a === 'grille' && /^grille[EO]$/.test(act.id) && !E.grilles?.[act.id]) { E2 = { ...E, grilles: { ...E.grilles, [act.id]: true } }; duree = 0; }
     else if (act.a === 'tq' && SALLES1.some((q) => q.id === act.salle) && Array.isArray(act.d)) {
       const L = salles1()[act.salle], rots = E.tq?.[act.salle] || [];
@@ -381,9 +404,9 @@ export class Horloge {
     if (m.t === 'djHorN' && deHote) { const r = this.attente; this.attente = null; r?.(); return; }
     if (m.t === 'djHor?' && S.hote) { S.H.send(from, { t: 'djHorS', E: this.E }); return; }
     if (m.t === 'djHorE' && deHote && m.E2) {
-      for (const [k, txt] of [['cle1', 'Quelqu\'un a trouvé la clé de la grille.'], ['cle', 'Quelqu\'un a trouvé la clé du mécanisme central.'], ['piece', 'Quelqu\'un a trouvé la pièce du mécanisme central.'], ['cle2', 'Quelqu\'un a trouvé la clé de la grande porte.'], ['pont', 'Les monte-charges de l\'étage 2 mènent à l\'arrivée.']]) if (m.E2[k] && !this.E[k]) this.game.ui.toast(txt, 1800);
+      for (const [k, txt] of [['cle1', 'Quelqu\'un a trouvé la clé de la grille.'], ['cle', 'Quelqu\'un a trouvé l\'écrou du mécanisme central.'], ['cle3', 'Quelqu\'un a trouvé une clé de la grande porte.'], ['cle2', 'Quelqu\'un a trouvé une clé de la grande porte.'], ['pont', 'Les monte-charges de l\'étage 2 mènent à l\'arrivée.']]) if (m.E2[k] && !this.E[k]) this.game.ui.toast(txt, 1800);
       for (const k of ['grilleE', 'grilleO']) if (m.E2.grilles?.[k] && !this.E.grilles?.[k]) this.game.ui.toast('Une grille de fer s\'est levée dans les murs.', 1800);
-      if (m.E2.totems) for (const k of clesTrouvees(m.E2.totems)) if (!clesTrouvees(totemsDe(this.E)).includes(k)) this.game.ui.toast('Quelqu\'un a trouvé une clé sous un totem de l\'étage -1.', 1800);
+      for (const k of clesPrises(m.E2)) if (!clesPrises(this.E).includes(k)) this.game.ui.toast('Quelqu\'un a ramassé une clé à l\'étage -1.', 1800);
       this.bouger(m.E2, m.duree, m.fx, m.s, m.quoi).then(() => { const r = this.attente; this.attente = null; r?.(); }); return;
     }
     if (m.t === 'djHorS' && deHote && m.E && !this.anim) { this.bouger(m.E, 0); }
@@ -463,13 +486,13 @@ export class Horloge {
     }
     return false;
   }
-  /** étage 2 : le coffre de l'arrivée */
-  async coffre2() {
-    const g = this.game, E = this.E; if (!E) return true;
-    if (E.coffre2) { await g.ui.say(['Le coffre est vide.', 'Au fond de l\'arrivée, un escalier monte vers l\'étage 3. Il n\'est pas encore construit.']); return true; }
-    g.sound.sfx('item');
-    await g.ui.say(['Dans le coffre, un engrenage d\'or finement ciselé : le Rouage du Temps.', 'Au fond de l\'arrivée, un escalier monte vers l\'étage 3. Il n\'est pas encore construit.']);
-    await this.demander({ a: 'coffre2' });
+  /** au bout de la salle des piliers : l'ascenseur du sommet */
+  async ascenseurAnneau() {
+    const g = this.game;
+    if (!(await g.ui.yesNo('Une cage de fer accrochée à une chaîne qui se perd dans le noir. Monter au sommet de la tour ?'))) return true;
+    g.sound.sfx('door');
+    const b = g.world.maps[BOSS];
+    await g.warp({ map: BOSS, x: b.exitX, y: b.exitY - 1, dir: 'up' });
     return true;
   }
   /** pose l'état sur toutes les cartes de la tour : salles des aiguilles, tourniquets et grilles (et redessine les cases
@@ -484,8 +507,9 @@ export class Horloge {
   /** la grande porte, en haut de l'escalier */
   async grandePorte() {
     const g = this.game, E = this.E;
-    if (!E?.cle2) { await g.ui.say(['Une porte immense, en chêne cerclé de fer. Un cadran de laiton est pris dans la pierre au-dessus.', 'Elle est fermée à clé, et la serrure est énorme. La clé doit être sous la tour.']); return true; }
-    if (!this.porte2) { this.porte2 = true; await g.ui.say('La clé tourne dans l\'énorme serrure. Les deux battants s\'ouvrent lentement.'); }
+    const n = (E?.cle2 ? 1 : 0) + (E?.cle3 ? 1 : 0);
+    if (n < 2) { await g.ui.say(['Une porte immense, en chêne cerclé de fer. Un cadran de laiton est pris dans la pierre au-dessus.', n ? 'Deux énormes serrures : une clé tourne dans la première, il en manque une pour la seconde.' : 'Elle est fermée par deux énormes serrures. Les clés doivent être sous la tour.']); return true; }
+    if (!this.porte2) { this.porte2 = true; await g.ui.say('Les deux clés tournent dans les énormes serrures. Les deux battants s\'ouvrent lentement.'); }
     g.sound.sfx('door');
     await g.warp({ map: HORLOGE2, x: PORTE2[0], y: PORTE2[1] - 1, dir: 'up' });
     return true;
@@ -495,7 +519,7 @@ export class Horloge {
     const g = this.game, E = this.E; if (!E) return false;
     if (E[quoi]) { await g.ui.say('Le coffre est vide.'); return true; }
     g.sound.sfx('item');
-    await g.ui.say({ cle1: 'Dans le coffre, une petite clé de fer : la clé de la grille !', cle: 'Dans le coffre, une grosse clé de laiton : la clé du mécanisme central !', piece: ['Dans le coffre, une grande roue dentée de laiton : la pièce qui manque au mécanisme central !', 'Avec elle, l\'horloge pourra monter à l\'étage 1.'], cle2: ['Dans le coffre, une clé de fer immense, presque aussi longue qu\'un bras.', 'Elle doit ouvrir la grande porte, tout en haut de l\'escalier de l\'étage 1.'] }[quoi]);
+    await g.ui.say({ cle1: 'Dans le coffre, une petite clé de fer : la clé de la grille !', cle: ['Dans le coffre, un gros écrou de laiton, poli par les années.', 'Il a dû sauter de l\'axe du mécanisme central.'], cle3: ['Dans le coffre, une clé de fer immense, presque aussi longue qu\'un bras.', 'Elle doit ouvrir l\'une des deux serrures de la grande porte, tout en haut de l\'escalier de l\'étage 1.'], cle2: ['Dans le coffre, une clé de fer immense, presque aussi longue qu\'un bras.', 'Elle doit ouvrir l\'une des deux serrures de la grande porte, tout en haut de l\'escalier de l\'étage 1.'] }[quoi]);
     await this.demander({ a: quoi });
     return true;
   }
@@ -554,15 +578,14 @@ export class Horloge {
       return true;
     }
     if (casesMecanisme().some((c) => egal(c, ici))) {
-      if (!E.cle) { await ui.say(['Le mécanisme central, pris dans la barre du pivot : une grande serrure de laiton.', 'Il manque une clé.']); return true; }
+      if (!E.cle) { await ui.say(['Le mécanisme central, pris dans la barre du pivot : des engrenages de laiton autour d\'un gros axe.', 'Il manque un morceau : l\'écrou qui tient l\'axe a sauté. Sans lui, rien ne tourne.']); return true; }
       if (E.blocs) {
-        if (await ui.yesNo('La clé entre dans la serrure du mécanisme central. La tourner ?')) await this.demander({ a: 'meca' });
+        if (await ui.yesNo('L\'écrou se visse sur l\'axe du mécanisme central. Le faire tourner ?')) await this.demander({ a: 'meca' });
         return true;
       }
       if (n === -1 && caseHorloge(E, g.player.x, g.player.y, -1)?.quoi !== 'aiguille') { await ui.say('Du sol, le mécanisme est hors de portée : il faut se tenir sur une aiguille.'); return true; }
       const choix = [[n + 1, 1], [n - 1, -1]].filter(([k]) => k >= -1 && k <= 1);
       const r = await ui.ask('Le mécanisme central. Faire bouger l\'horloge ?', [...choix.map(([k, s]) => `${s > 0 ? 'Monter' : 'Descendre'} à l'étage ${k}`), 'Ne rien faire']);
-      if (r >= 0 && r < choix.length && choix[r][0] === 1 && !E.piece) { await ui.say(['Le mécanisme grince et s\'arrête net : une grande roue dentée manque dans les engrenages.', 'Sans elle, l\'horloge ne peut pas monter. Elle doit être quelque part sous la tour.']); return true; }
       if (r >= 0 && r < choix.length) await this.demander({ a: 'niveau', s: choix[r][1] });
       return true;
     }
