@@ -332,7 +332,14 @@ Pas de sol : des piliers moussus au-dessus du vide. On marche d'un pilier à un 
 une seule case de vide (`pasAnneau`) ; on ne tombe jamais. Labyrinthe : carrefours toutes les trois cases, reliés par un
 pilier sur l'une des deux cases entre eux (arbre tiré au hasard, quelques boucles, `planAnneau`), vérifié par
 `test-testodyssee.mjs` (de la porte à l'ascenseur, au moins les trois quarts du tour). Au bout, l'ascenseur
-(`ascenseurAnneau`) monte au sommet (`labo:horloge:boss`), la salle du boss, encore vide.
+(`ascenseurAnneau`) monte au sommet (`labo:horloge:boss`), la salle du boss.
+
+Le sommet (`js/horloge-sommet.js`, dessin `js/horloge-sommet-vue.js`) : un observatoire rond sous une coupole, encore sans
+boss. Parquet marqueté d'un grand cadran de laiton et d'une carte du ciel bleu nuit (constellations, rose des vents), mur
+de rayonnages et de hautes fenêtres sur la nuit, nervures de la coupole, estrade adossée au nord avec une grande lunette
+de laiton, globe céleste, sphère armillaire, table à cartes, piles de livres, pupitre et son registre (`MEUBLES`,
+`ESTRADE`, `libreSommet`). Le milieu reste libre pour le combat. La caméra y recule un peu et regarde vers le nord
+(`update` de `js/horloge-jeu.js`).
 
 ### Le Musée des Dunes (scène du sceptre)
 

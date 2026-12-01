@@ -13,6 +13,7 @@ import { HORLOGE_M1, SALLES_M1, salleM1Id, devantPorteM1, porteM1, pasM1, BAS_SO
 import { creerEscalier } from './horloge-escalier.js';
 import { ANNEAU, BOSS, planAnneau, pasAnneau } from './horloge-anneau.js';
 import { creerAnneau } from './horloge-anneau-vue.js';
+import { creerSommet } from './horloge-sommet-vue.js';
 import { ASSETS } from '../../odyssee/js/assets.js';
 import { monName } from '../../odyssee/js/core/mon.js';
 
@@ -56,13 +57,20 @@ export class Horloge {
       update(dt, M ? M.x : x, M ? M.y : y, ...r);
       const d = y != null && (this.decalage(x, y) || this.decalage2(x, y));
       if (d) { v.camera.position.x += d[0]; v.camera.position.z += d[1]; v.camera.updateMatrixWorld(); }
+      // l'observatoire : la caméra recule un peu et regarde plus vers le nord (l'estrade et sa lunette)
+      if (this.game.mapObj?.id === BOSS) {
+        const c = v.camera;
+        if (v._ortho) { const e = c.projectionMatrix.elements; e[0] *= 0.78; e[5] *= 0.78; c.projectionMatrixInverse.copy(c.projectionMatrix).invert(); c.position.z -= 4; }
+        else { const dir = new THREE.Vector3(); c.getWorldDirection(dir); c.position.addScaledVector(dir, -7); c.position.z -= 3.5; }
+        c.updateMatrixWorld();
+      }
       if (esc) this.cameraEscalier(dt, M ? M.h : this.hEsc(x, y), M?.cap ?? 0);
       else this.cap = 0;
       this.recul();
     };
     // le sol et les murs de la carte ne se dessinent pas : seulement les volumes de l'horloge
     const render = v.render.bind(v);
-    v.render = () => { if (this.ici() || this.game.mapObj?.id === ESCALIER || this.game.mapObj?.id === HORLOGE2 || this.game.mapObj?.id === ANNEAU) for (const c of v.chunks?.values() || []) c.visible = false; render(); };
+    v.render = () => { if (this.ici() || this.game.mapObj?.id === ESCALIER || this.game.mapObj?.id === HORLOGE2 || this.game.mapObj?.id === ANNEAU || this.game.mapObj?.id === BOSS) for (const c of v.chunks?.values() || []) c.visible = false; render(); };
   }
   /** sur l'escalier : la caméra tourne autour de soi pour regarder dans le sens de la montée (cap), en douceur, et monte
    *  avec la marche (h) ; sur les paliers, elle revient face au nord */
@@ -267,7 +275,7 @@ export class Horloge {
       ...Object.entries(PLATEFORMES2).map(([id, P]) => ({ nom: 'Étage 2 : ' + P.nom.replace(/^L/, 'l'), to: { map: HORLOGE2, x: P.r[0] + 2, y: P.r[1] + 2, dir: 'up' } })),
       { nom: 'Étage 2 : la salle des piliers (début)', to: { map: ANNEAU, x: planAnneau().depart[0], y: planAnneau().depart[1], dir: 'down' } },
       { nom: 'Étage 2 : la salle des piliers (devant l\'ascenseur)', to: { map: ANNEAU, x: planAnneau().fin[0], y: planAnneau().fin[1], dir: 'up' } },
-      { nom: 'Le sommet (salle du boss)', to: { map: BOSS, x: 9, y: 12, dir: 'up' } },
+      { nom: 'Le sommet (l\'observatoire)', to: { map: BOSS, x: 13, y: 24, dir: 'up' } },
       { nom: 'L\'escalier (en bas)', to: { map: ESCALIER, x: B.ouest.case[0], y: B.ouest.case[1], dir: 'right' } },
       { nom: 'L\'escalier (en haut, la grande porte)', to: { map: ESCALIER, x: B.haut[0], y: B.haut[1], dir: 'right' } },
     ];
@@ -313,6 +321,7 @@ export class Horloge {
       else this.H2aff = H.slice();
       poserHorloge2(this.vue2.V, this.H2aff);
     }
+    if (g.mapObj?.id === BOSS && v.root && this.sommet?.root !== v.root) { v.root.add(creerSommet()); this.sommet = { root: v.root }; v.scene.background?.set?.('#060814'); }
     if (g.mapObj?.id === ANNEAU && v.root && this.anneau?.root !== v.root) { v.root.add(creerAnneau()); this.anneau = { root: v.root }; v.scene.background?.set?.('#050806'); }
     if (g.mapObj?.id === ESCALIER && v.root && this.esc?.root !== v.root) { v.root.add(creerEscalier()); this.esc = { root: v.root }; v.scene.background?.set?.('#07060a'); }
     if (!m || !v.root) return;

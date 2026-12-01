@@ -10,11 +10,12 @@
 import { room } from '../../odyssee/js/world/interiors.js';
 import { T } from '../../odyssee/js/world/tiles.js';
 import { HORLOGE, alea } from './horloge.js';
+import { construireSommet } from './horloge-sommet.js';
 
 const cle = (x, y) => x + ',' + y;
 const DIR4 = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 export const ANNEAU = HORLOGE + ':2:anneau';
-export const BOSS = HORLOGE + ':boss';
+export { BOSS } from './horloge-sommet.js';
 /** la carte de l'anneau : carrée, centrée sur la tour */
 export const WA = 81, CA = 40, R_IN = 26.5, R_OUT = 37.5;
 /** l'angle de la porte (radians, 0 = midi, sens des aiguilles) : celui de l'arrivée des cinq horloges, au nord-ouest */
@@ -103,13 +104,8 @@ export function construireAnneau(world, retour) {
   const [ax, ay] = P.ascenseur.case;
   m.object(ax, ay, { use: (api) => api.game.horloge?.ascenseurAnneau() });
   world.maps[ANNEAU] = m;
-  // la salle du boss : une grande salle ronde en haut de la tour, encore vide
-  const b = room(BOSS, 19, 15, { floor: 'cave', music: 'dmhh', wall: 'wall_cendre', name: 'Tour de l\'Horloge, le sommet' });
-  b.zone(0, 0, 18, 14, { name: 'Tour de l\'Horloge, le sommet', music: 'dmhh' });
-  const [fx, fy] = P.fin;
-  b.warp(b.exitX, b.exitY, { map: ANNEAU, x: fx, y: fy, dir: 'down', step: true });
-  b.sign(9, 6, 'LE SOMMET DE LA TOUR\nIci attendra le maître de l\'horloge.\nIl n\'est pas encore arrivé.');
-  world.maps[BOSS] = b;
+  // la salle du boss : l'observatoire, en haut de la tour (horloge-sommet.js)
+  construireSommet(world, { map: ANNEAU, x: P.fin[0], y: P.fin[1], dir: 'down' });
   // on arrive sur le pilier collé à la porte, dos à elle
   return { x: px - P.porte.dir[0], y: py - P.porte.dir[1], dir: dirDe(P.porte.dir.map((v) => -v)) };
 }

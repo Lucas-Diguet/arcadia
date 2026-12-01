@@ -1,5 +1,12 @@
 # Journal des versions — Arcadia
 
+## 6.64 — 1er décembre 2026
+- **TestOdyssée** — Tour de l'Horloge : le sommet est maintenant un observatoire.
+  - Une grande salle ronde sous une coupole, avec une carte du ciel et un cadran de laiton incrustés dans le parquet.
+  - Tout autour, des rayonnages de livres et de hautes fenêtres sur la nuit.
+  - Au fond, une grande lunette de laiton sur son estrade. Dans la salle, un globe, une sphère armillaire, une table couverte de cartes et un registre ouvert.
+  - Le milieu reste libre pour le futur combat contre le maître de l'horloge.
+
 ## 6.63 — 1er décembre 2026
 - **TestOdyssée** — Tour de l'Horloge :
   - Au fond de la salle nord, on trouve maintenant l'écrou du mécanisme central. Sans lui, le mécanisme dit qu'il lui manque un morceau.
