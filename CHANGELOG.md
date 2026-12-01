@@ -1,5 +1,8 @@
 # Journal des versions — Arcadia
 
+## 6.66 — 1er décembre 2026
+- **TestOdyssée** — Tour de l'Horloge : l'observatoire du sommet a sa propre musique.
+
 ## 6.65 — 1er décembre 2026
 - **TestOdyssée** — Tour de l'Horloge :
   - Un vieux magicien attend au sommet. Il faut être trois : chacun envoie un Pokémon contre son Mentali et son Noctali, niveau 50, qui ont chacun trois blocs de vie.

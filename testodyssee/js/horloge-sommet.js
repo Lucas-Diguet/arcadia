@@ -28,8 +28,8 @@ export const surEstrade = (x, y) => Math.hypot(x + 0.5 - ESTRADE.c[0], y + 0.5 -
 export const libreSommet = (x, y) => rayon(x, y) <= R_S && !surEstrade(x, y) && !MEUBLES.some((M) => M.cases.some(([a, b]) => a === x && b === y));
 
 export function construireSommet(world, retour) {
-  const b = room(BOSS, WS, WS, { floor: 'cave', music: 'dmhh', wall: 'wall_cendre', name: 'Tour de l\'Horloge, l\'observatoire' });
-  b.zone(0, 0, WS - 1, WS - 1, { name: 'Tour de l\'Horloge, l\'observatoire', music: 'dmhh' });
+  const b = room(BOSS, WS, WS, { floor: 'cave', music: 'observatoire', wall: 'wall_cendre', name: 'Tour de l\'Horloge, l\'observatoire' });
+  b.zone(0, 0, WS - 1, WS - 1, { name: 'Tour de l\'Horloge, l\'observatoire', music: 'observatoire' });
   b.sommet = true;
   for (let y = 0; y < WS; y++) for (let x = 0; x < WS; x++) b.set(x, y, libreSommet(x, y) ? T.FLOOR : T.BLOCK);
   b.exitX = ASC[0]; b.exitY = ASC[1];
