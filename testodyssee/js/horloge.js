@@ -116,7 +116,7 @@ const PF_CASES = new Map([...PLATEFORMES, ...PLATEFORMES1].map((p) => [p.id, ban
 export const casesPlateforme = (id) => PF_CASES.get(id);
 
 /** l'état de départ : les deux grandes aiguilles sur six heures (vers le quai), la petite sur trois heures, les blocs en place */
-export const depart = () => ({ grande: 6, fine: 6, petite: 3, niv: 0, cle1: false, cle: false, blocs: true, tq: {}, grilles: {}, cle3: false, cle2: false, clesM1: {}, poids: null });
+export const depart = () => ({ grande: 6, fine: 6, petite: 3, niv: 0, cle1: false, cle: false, blocs: true, tq: {}, grilles: {}, cle3: false, cle2: false, clesM1: {}, porteV: false, magicien: false, poids: null });
 export const AIGUILLES = ['grande', 'fine', 'petite'];
 
 /** ce qu'il y a dans une case de l'étage n : { quoi: 'pf', id } ou { quoi: 'aiguille', sur: [aiguilles] } ou null (le
@@ -193,6 +193,8 @@ export const SALLES = [
  *  de cuivre qui le barre de droite à gauche (rangée TUBE_Y) et relie les deux moitiés de la salle est ; au fond, la porte
  *  de la salle des aiguilles (V_PORTE, dans le mur du haut : on y entre en marchant dedans, horloge-jeu.js) */
 export const VESTIBULE = 'labo:horloge:entree', VW = 23, VH = 12, TUBE_Y = 5, V_PORTE = [11, 1];
+/** les trois dalles du vestibule : la porte de la salle des aiguilles s'ouvre quand trois explorateurs s'y tiennent */
+export const DALLES_V = [[8, 8], [11, 8], [14, 8]];
 /** une case du tube (on n'y monte que par ses deux bouches, et on n'en descend pas ; on passe dessous partout) */
 export const dansLeTube = (x, y) => y === TUBE_Y && x >= 1 && x <= VW - 2;
 /** les deux bouches du tube, dans le vestibule : où l'on ressort (horloge-jeu.js) */
@@ -381,7 +383,7 @@ export function construireHorloge(world) {
   for (let y = b.doorY + 1; y <= 31; y++) d.set(b.doorX, y, T.PATH);
   d.rect(b.doorX - 1, b.doorY + 1, b.doorX + 1, b.doorY + 2, T.PATH);
   for (const [x, y] of [[b.doorX - 3, b.doorY + 2], [b.doorX + 3, b.doorY + 2]]) d.prop('lanterne', x, y);
-  d.sign(b.doorX + 2, b.doorY + 4, 'TOUR DE L\'HORLOGE\nLe temps s\'y est brisé.\nAu moins deux explorateurs.');
+  d.sign(b.doorX + 2, b.doorY + 4, 'TOUR DE L\'HORLOGE\nLe temps s\'y est brisé.\nTrois explorateurs.');
   d.warp(b.doorX, b.doorY, { map: VESTIBULE, x: V_PORTE[0], y: VH - 2, dir: 'up' });
   d.zone(0, 0, 40, 33, { name: 'Tour de l\'Horloge', music: 'route' });
   world.maps[DEHORS] = d;

@@ -18,7 +18,7 @@ export const MEUBLES = [
   { k: 'armillaire', cases: [[20, 9]] },
   { k: 'table', cases: [[4, 15], [5, 15], [4, 16], [5, 16]] },
   { k: 'livres', cases: [[22, 16], [21, 18], [6, 20]] },
-  { k: 'pupitre', cases: [[13, 13]] },
+  { k: 'pupitre', cases: [[10, 12]] },
 ];
 /** la porte de l'ascenseur, au sud */
 export const ASC = [13, 25];
@@ -34,7 +34,9 @@ export function construireSommet(world, retour) {
   for (let y = 0; y < WS; y++) for (let x = 0; x < WS; x++) b.set(x, y, libreSommet(x, y) ? T.FLOOR : T.BLOCK);
   b.exitX = ASC[0]; b.exitY = ASC[1];
   b.set(...ASC, T.MAT); b.warp(...ASC, { ...retour, step: true });
-  b.object(13, 13, { use: (api) => api.game.ui.say(['Sur le pupitre, un registre ouvert. La dernière page est datée de cette nuit.', '« Quand les aiguilles se rejoindront, le maître de l\'horloge reviendra. »', 'Il n\'est pas encore arrivé.']) });
+  b.object(10, 12, { use: (api) => api.game.ui.say(['Sur le pupitre, un registre ouvert. La dernière page est datée de cette nuit.', '« Quand les aiguilles se rejoindront, le maître de l\'horloge reviendra. »', 'Il n\'est pas encore arrivé.']) });
+  // le vieux magicien, au pied de l'estrade (horloge-boss.js)
+  b.npc({ id: 'horloge:magicien', x: 13, y: 11, dir: 'down', sprite: 'vieil_homme', move: 'static', name: 'Le vieux magicien', talk: (api) => api.game.horloge?.magicien() });
   world.maps[BOSS] = b;
   return b;
 }

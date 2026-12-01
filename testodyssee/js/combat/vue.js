@@ -7,6 +7,7 @@
 import { createMon, monName } from '../../../odyssee/js/core/mon.js';
 import { ASSETS } from '../../../odyssee/js/assets.js';
 import { el, esc, wait } from '../../../odyssee/js/ui/ui.js';
+import { classeParCamp } from './camps.js';
 
 const hpCol = (r) => (r > 0.5 ? '#48c848' : r > 0.2 ? '#f0c020' : '#e83030');
 
@@ -32,6 +33,11 @@ export class CombatMiroir {
   get me() { return this.sides[0].party[this.sides[0].active]; }
   get foe() { return this.sides[1].party[0]; }
   act(i) { return this.sides[i].party[this.sides[i].active]; }
+  // ce que l'écran de combat d'Odyssée demande à un combat (une seule place de chaque côté)
+  aliveSlots(side) { const m = this.act(side); return m && m.hp > 0 ? [0] : []; }
+  monAt(side) { return this.act(side) || null; }
+  validFoeTargets(ref) { const o = 1 - (ref?.side ?? 0); return this.aliveSlots(o).map((slot) => ({ side: o, slot })); }
+  validAllyTargets() { return []; }
   usableMoves(i) { const m = this.act(i); return m.moves.map((x, k) => (x.pp > 0 ? k : -1)).filter((k) => k >= 0); }
   forcedAction(i) { return i === 0 && this.forced ? { type: 'move', idx: 0 } : null; }
   canSwitchTo(idx) { const m = this.sides[0].party[idx]; return m && m.hp > 0 && idx !== this.sides[0].active; }
@@ -255,6 +261,8 @@ export class GroupeMiroir extends CombatMiroir {
     return d;
   }
 }
+// l'écran de combat d'Odyssée désigne un Pokémon par { side, slot } : les miroirs, écrits pour le combat simple, attendent le camp
+classesParCamp();
 
 /** encadré du combat de groupe : équipiers, puis les autres adversaires */
 Equipiers.prototype.majGroupe = function (p, miroir) {
@@ -315,3 +323,4 @@ export function brancherGroupe(bv, miroir, moi) {
   };
   return () => { bv.play = play; bv.chooseAction = choisir; defaire(); };
 }
+function classesParCamp() { classeParCamp(CombatMiroir); classeParCamp(GroupeMiroir); }

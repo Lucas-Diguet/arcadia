@@ -132,7 +132,7 @@ export function creerSommet() {
   tube.add(new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.16, 0.9, 10).translate(0, -1.9, 0), mat('#3a3a44')));
   G.add(L);
   // le pupitre et son registre, au pied des marches
-  const pu = new THREE.Group(); pu.position.set(13.5, 0, 13.5);
+  const pu = new THREE.Group(); pu.position.set(10.5, 0, 12.5);
   pu.add(new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.18, 1, 8).translate(0, 0.5, 0), mat('#4a2e18')));
   const plat = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.08, 0.6), mat('#6a4424')); plat.position.y = 1.05; plat.rotation.x = 0.35; pu.add(plat);
   const livre = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.04, 0.5), mat('#efe4c4')); livre.position.y = 1.11; livre.rotation.x = 0.35; pu.add(livre);

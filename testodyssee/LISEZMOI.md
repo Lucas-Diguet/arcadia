@@ -247,7 +247,9 @@ pas le quai (vérifié pour toutes les heures, avec et sans les blocs).
 Les salles sont dans l'épaisseur du mur (de `R_MUR` à `R_MUR2`), en secteurs de couronne, chacune sur sa carte dans le
 même repère que la tour : labyrinthes à rambardes façon Tour Carillon (`labyrinthe` : treillis dans le secteur, rambardes
 posées une à une tant qu'on n'est jamais coincé ; graines `GRAINES_SALLES`, vérifiées par `labyrintheValide`).
-On entre dans la tour par le vestibule (`VESTIBULE`, au sud dans l'épaisseur du mur) : on le traverse en passant sous le
+On entre dans la tour par le vestibule (`VESTIBULE`, au sud dans l'épaisseur du mur). Trois dalles (`DALLES_V`, dessinées en
+volume par `dallesVestibule` de `js/horloge-jeu.js`) : la porte du fond ne s'ouvre, pour de bon (`porteV`), que quand trois
+explorateurs s'y tiennent ensemble (en mode test, elle est ouverte) ; on le traverse en passant sous le
 tube de cuivre qui le barre de droite à gauche (`TUBE_Y`), jusqu'à la porte du fond (`V_PORTE`, on y entre en marchant). La salle est est en deux moitiés (`est` et
 `est2`) reliées par ce tube : on s'y glisse par sa bouche, au bout de chaque moitié, contre le mur d'extrémité (`auBout`, `entrerTube`), on y est dessiné en hauteur, on n'en descend
 pas au milieu, et l'on ressort dans l'autre moitié. Au fond de la seconde, la clé de la grille (`cle1`). La salle ouest monte jusqu'au nord :
@@ -340,6 +342,16 @@ de rayonnages et de hautes fenêtres sur la nuit, nervures de la coupole, estrad
 de laiton, globe céleste, sphère armillaire, table à cartes, piles de livres, pupitre et son registre (`MEUBLES`,
 `ESTRADE`, `libreSommet`). Le milieu reste libre pour le combat. La caméra y recule un peu et regarde vers le nord
 (`update` de `js/horloge-jeu.js`).
+
+Le boss (`js/horloge-boss.js`, méthodes ajoutées à la classe `Horloge`) : le vieux magicien, au pied de l'estrade. Combat
+de groupe (`js/combat/groupe.js`) : trois joueurs, un Pokémon en jeu chacun, contre ses deux Pokémon en jeu à la fois,
+Mentali (Aurore, Psyko, Ball'Ombre, Abri) et Noctali (Vœu, Abri, Coup d'Main, Tricherie), niveau 50, trois blocs de vie
+chacun (`EQUIPE_MAGICIEN`). Leurs choix sont écrits dans `choixMagicien` (branché par `choixAdverse` de `Groupe`). Chacun
+lui parle et se dit prêt ; l'hôte lance le combat quand trois joueurs présents dans l'observatoire sont prêts
+(`verifierBoss` ; en mode test, seul, on tient trois places) et le calcule (messages `djHorBP`, `djHorBX`, `djHorBA`,
+`djHorB`) ; victoire notée dans l'état (`magicien`). Défaite : équipe soignée, retour devant l'ascenseur. Règles ajoutées
+dans `js/combat/regles.js` : Coup d'Main (les autres places adverses frappent 50 % plus fort ce tour-ci), Tricherie (avec
+l'Attaque de la cible), un soin ne répare pas un bloc brisé ; Vœu marche dans les combats de groupe.
 
 ### Le Musée des Dunes (scène du sceptre)
 

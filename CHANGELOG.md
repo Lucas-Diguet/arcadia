@@ -1,5 +1,12 @@
 # Journal des versions — Arcadia
 
+## 6.65 — 1er décembre 2026
+- **TestOdyssée** — Tour de l'Horloge :
+  - Un vieux magicien attend au sommet. Il faut être trois : chacun envoie un Pokémon contre son Mentali et son Noctali, niveau 50, qui ont chacun trois blocs de vie.
+  - Noctali soutient son allié (Vœu, Coup d'Main, Abri) et frappe de Tricherie ; Mentali se soigne, se protège et choisit l'attaque qui fait le plus mal.
+  - Dans le vestibule, trois dalles : la porte de la salle des aiguilles ne s'ouvre que quand trois explorateurs s'y tiennent ensemble.
+- **TestOdyssée** — Les combats à plusieurs des donjons (boss à blocs, combats de groupe) se lancent de nouveau : l'écran de combat restait bloqué depuis la mise à jour de fin novembre.
+
 ## 6.64 — 1er décembre 2026
 - **TestOdyssée** — Tour de l'Horloge : le sommet est maintenant un observatoire.
   - Une grande salle ronde sous une coupole, avec une carte du ciel et un cadran de laiton incrustés dans le parquet.

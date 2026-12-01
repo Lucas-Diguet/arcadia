@@ -4,7 +4,7 @@
 // À plusieurs, l'hôte du salon tient l'état de l'horloge : une action demande le mouvement à l'hôte (message djHor), qui
 // la valide et l'annonce à tous (djHorE) ; chacun anime l'horloge et emporte son propre joueur s'il est sur l'aiguille.
 import * as THREE from 'three';
-import { HORLOGE, HORLOGE1, DEHORS, VESTIBULE, VW, TUBE_Y, C, NOMS, NIVEAUX, niveauCarte, appliquer, caseHorloge, casesMecanisme, placeLevier, tourner, emporter, heure, surAiguille, caseSurAiguille, boutsDuTube, V_PORTE, VH, VESTIBULE as VEST, SALLES, PLATEFORMES, PLATEFORMES1, salleId, labyrinthes, placeArrivee, caseSur } from './horloge.js';
+import { HORLOGE, HORLOGE1, DEHORS, VESTIBULE, DALLES_V, VW, TUBE_Y, C, NOMS, NIVEAUX, niveauCarte, appliquer, caseHorloge, casesMecanisme, placeLevier, tourner, emporter, heure, surAiguille, caseSurAiguille, boutsDuTube, V_PORTE, VH, VESTIBULE as VEST, SALLES, PLATEFORMES, PLATEFORMES1, salleId, labyrinthes, placeArrivee, caseSur } from './horloge.js';
 import { ESCALIER, SALLES1, salle1Id, salles1, hauteurEscalier, caseEscalier, pasEscalier, milieuEscalier, boutsEscalier, pousser, occupation, appliquerSalles1 } from './horloge-n1.js';
 import { creerHorloge, poserHorloge } from './horloge-vue.js';
 import { HORLOGE2, HORLOGES2, PLATEFORMES2, LEVIERS2, LEVIER_PONT, MONTE, PORTE2, depart2, tourner2, emporter2, appliquer2, surPf, case2 } from './horloge-n2.js';
@@ -14,6 +14,7 @@ import { creerEscalier } from './horloge-escalier.js';
 import { ANNEAU, BOSS, planAnneau, pasAnneau } from './horloge-anneau.js';
 import { creerAnneau } from './horloge-anneau-vue.js';
 import { creerSommet } from './horloge-sommet-vue.js';
+import { BossHorloge } from './horloge-boss.js';
 import { ASSETS } from '../../odyssee/js/assets.js';
 import { monName } from '../../odyssee/js/core/mon.js';
 
@@ -189,8 +190,12 @@ export class Horloge {
       if (tx <= 1 || tx >= VW - 2) { const b = boutsDuTube()[tx <= 1 ? 'gauche' : 'droite']; arret(); g.warp(b); return true; }   // au bout, on ressort dans la salle
       return false;
     }
-    // la porte du fond : on y entre en marchant dedans
-    if (tx === V_PORTE[0] && ty === V_PORTE[1]) { arret(); g.warp(g.mapObj.warpAt(tx, ty)); return true; }
+    // la porte du fond : fermée tant que trois explorateurs n'ont pas tenu les trois dalles ensemble
+    if (tx === V_PORTE[0] && ty === V_PORTE[1]) {
+      arret();
+      if (!this.E?.porteV && !g.modeTest) { g.ui.say(['Une lourde porte, sans poignée ni serrure. Elle ne bouge pas.', 'Devant elle, trois dalles usées : il faut un explorateur sur chacune.']); return true; }
+      g.warp(g.mapObj.warpAt(tx, ty)); return true;
+    }
     return false;
   }
   /** la porte de la tour : la caméra recule (recul), on regarde la tour un instant, puis on entre */
@@ -249,6 +254,28 @@ export class Horloge {
     g.sound.sfx('item');
     await g.ui.say(['Tu ramasses une clé de fer, froide et lourde.', `Elle ouvre la porte de ${SALLES_M1.find((q) => q.id === id).nom.replace(/^La /, 'la ')}.`]);
     return true;
+  }
+  /** le vestibule : trois explorateurs sur les trois dalles ouvrent la porte du fond, pour de bon */
+  dallesVestibule() {
+    const g = this.game, E = this.E, v = g.view; if (!E) return;
+    const sur = new Set(DALLES_V.map((c) => c.join(','))), pris = new Set();
+    if (sur.has(g.player.x + ',' + g.player.y)) pris.add(g.player.x + ',' + g.player.y);
+    for (const o of g.link?.others.values() || []) if (o.map === VESTIBULE && sur.has(o.x + ',' + o.y)) pris.add(o.x + ',' + o.y);
+    // les dalles, en volume : une plaque de pierre cerclée de laiton, qui s'allume quand on s'y tient (toutes, porte ouverte)
+    if (v.root && this.dalles3d?.root !== v.root) {
+      const G = new THREE.Group(), l = [];
+      for (const [x, y] of DALLES_V) {
+        const cadre = new THREE.Mesh(new THREE.BoxGeometry(0.96, 0.06, 0.96).translate(x + 0.5, 0.03, y + 0.5), new THREE.MeshBasicMaterial({ color: '#a08040' }));
+        const pierre = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.08, 0.76).translate(x + 0.5, 0.05, y + 0.5), new THREE.MeshBasicMaterial({ color: '#5a5a66' }));
+        G.add(cadre, pierre); l.push({ k: x + ',' + y, pierre });
+      }
+      v.root.add(G); this.dalles3d = { root: v.root, l };
+    }
+    for (const d of this.dalles3d?.l || []) d.pierre.material.color.set(E.porteV || pris.has(d.k) ? '#e8c860' : '#5a5a66');
+    if (E.porteV || this.demandePorteV || pris.size < DALLES_V.length) return;
+    this.demandePorteV = true;
+    this.demander({ a: 'porteV' }).finally(() => { this.demandePorteV = false; });
+    g.sound.sfx('door');
   }
   /** se glisser dans le tube de cuivre (depuis la salle est) : on arrive dans le vestibule, dans le tube */
   async entrerTube(x, dir) {
@@ -310,7 +337,7 @@ export class Horloge {
   /** à chaque image : l'horloge dessinée, les aiguilles qui tournent vers leur place */
   tick(dt) {
     const g = this.game, v = g.view, m = this.ici();
-    if (g.mapObj?.id === VESTIBULE) { if (v.root) this.poserTube(); }
+    if (g.mapObj?.id === VESTIBULE) { if (v.root) this.poserTube(); this.dallesVestibule(); }
     else this.tube = false;
     this.balanciers();
     if (g.mapObj?.id === HORLOGE2 && v.root) {
@@ -321,6 +348,7 @@ export class Horloge {
       else this.H2aff = H.slice();
       poserHorloge2(this.vue2.V, this.H2aff);
     }
+    if (this.pretsBoss?.size && (this.tBoss = (this.tBoss || 0) + dt) > 0.7) { this.tBoss = 0; this.verifierBoss(); }
     if (g.mapObj?.id === BOSS && v.root && this.sommet?.root !== v.root) { v.root.add(creerSommet()); this.sommet = { root: v.root }; v.scene.background?.set?.('#060814'); }
     if (g.mapObj?.id === ANNEAU && v.root && this.anneau?.root !== v.root) { v.root.add(creerAnneau()); this.anneau = { root: v.root }; v.scene.background?.set?.('#050806'); }
     if (g.mapObj?.id === ESCALIER && v.root && this.esc?.root !== v.root) { v.root.add(creerEscalier()); this.esc = { root: v.root }; v.scene.background?.set?.('#07060a'); }
@@ -394,6 +422,8 @@ export class Horloge {
     }
     else if (act.a === 'pont' && !E.pont) { E2 = { ...E, pont: true }; duree = 0; }
     else if (act.a === 'totem' && Array.isArray(act.d)) { const T2 = pousserTotem(totemsDe(E), act.i, act.d, act.p); if (T2) { E2 = { ...E, totems: T2 }; duree = 0; } }
+    else if (act.a === 'porteV' && !E.porteV) { E2 = { ...E, porteV: true }; duree = 0; }
+    else if (act.a === 'magicien' && !E.magicien) { E2 = { ...E, magicien: true }; duree = 0; }
     else if (act.a === 'cleM1' && clesVisibles(E).some((c) => c.salle === act.id)) { E2 = { ...E, clesM1: { ...E.clesM1, [act.id]: true } }; duree = 0; }
     else if (act.a === 'grille' && /^grille[EO]$/.test(act.id) && !E.grilles?.[act.id]) { E2 = { ...E, grilles: { ...E.grilles, [act.id]: true } }; duree = 0; }
     else if (act.a === 'tq' && SALLES1.some((q) => q.id === act.salle) && Array.isArray(act.d)) {
@@ -409,11 +439,13 @@ export class Horloge {
   /** messages du salon (passés par les donjons) */
   recevoir(from, m, S) {
     const deHote = String(from) === String(S.H.info.hostId);
+    // le combat contre le magicien (horloge-boss.js)
+    if (m.t.startsWith('djHorB')) { if (m.t !== 'djHorB' || deHote) this.recevoirBoss(from, m); return; }
     if (m.t === 'djHor' && S.hote) { this.decider(m.act, from); return; }
     if (m.t === 'djHorN' && deHote) { const r = this.attente; this.attente = null; r?.(); return; }
     if (m.t === 'djHor?' && S.hote) { S.H.send(from, { t: 'djHorS', E: this.E }); return; }
     if (m.t === 'djHorE' && deHote && m.E2) {
-      for (const [k, txt] of [['cle1', 'Quelqu\'un a trouvé la clé de la grille.'], ['cle', 'Quelqu\'un a trouvé l\'écrou du mécanisme central.'], ['cle3', 'Quelqu\'un a trouvé une clé de la grande porte.'], ['cle2', 'Quelqu\'un a trouvé une clé de la grande porte.'], ['pont', 'Les monte-charges de l\'étage 2 mènent à l\'arrivée.']]) if (m.E2[k] && !this.E[k]) this.game.ui.toast(txt, 1800);
+      for (const [k, txt] of [['cle1', 'Quelqu\'un a trouvé la clé de la grille.'], ['cle', 'Quelqu\'un a trouvé l\'écrou du mécanisme central.'], ['cle3', 'Quelqu\'un a trouvé une clé de la grande porte.'], ['cle2', 'Quelqu\'un a trouvé une clé de la grande porte.'], ['magicien', 'Le vieux magicien de l\'observatoire est vaincu !'], ['porteV', 'La porte du vestibule s\'est ouverte !'], ['pont', 'Les monte-charges de l\'étage 2 mènent à l\'arrivée.']]) if (m.E2[k] && !this.E[k]) this.game.ui.toast(txt, 1800);
       for (const k of ['grilleE', 'grilleO']) if (m.E2.grilles?.[k] && !this.E.grilles?.[k]) this.game.ui.toast('Une grille de fer s\'est levée dans les murs.', 1800);
       for (const k of clesPrises(m.E2)) if (!clesPrises(this.E).includes(k)) this.game.ui.toast('Quelqu\'un a ramassé une clé à l\'étage -1.', 1800);
       this.bouger(m.E2, m.duree, m.fx, m.s, m.quoi).then(() => { const r = this.attente; this.attente = null; r?.(); }); return;
@@ -608,3 +640,4 @@ export class Horloge {
     if (S && !S.hote) S.H.send('host', { t: 'djHor?' });
   }
 }
+Object.assign(Horloge.prototype, BossHorloge);

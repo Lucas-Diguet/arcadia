@@ -53,6 +53,8 @@ export const ATTAQUES_COMBAT = [
   A(191, 'spikes', 'Picots', 'ground', 'status', 0, null, 20, { tg: 6, m: { cat: 11, u: 'picots' } }),
   A(564, 'sticky-web', 'Toile Gluante', 'bug', 'status', 0, null, 20, { tg: 6, m: { cat: 11, u: 'toile' } }),
   A(215, 'heal-bell', 'Glas de Soin', 'normal', 'status', 0, null, 5, { tg: 7, m: { cat: 13, u: 'aromatherapie' } }),
+  // combats à plusieurs : renforce l'attaque d'un allié ce tour-ci (combat/groupe.js)
+  A(270, 'helping-hand', 'Coup d\'Main', 'normal', 'status', 0, null, 20, { pr: 5, tg: 7, m: { cat: 13, u: 'coup-main' } }),
 ];
 // objets tenus qui manquent à Odyssée
 const O = (name, price, desc) => ({ pocket: 'objets', price, name, desc: 'Objet à tenir. ' + desc });
@@ -419,6 +421,13 @@ export function installerRegles() {
             this.hp(i, -Math.floor(m.stats[0] / 2)); tv.maudit = true; this.say(`${this.Nm(i)} sacrifie ses PV et maudit ${this.nm(d)} !`); return true;
           }
           this.lastUser = i; this.boost(i, 2, 1, false); this.boost(i, 3, 1, false); this.boost(i, 6, -1, false); return true;
+        case 'coup-main': {
+          // combat de groupe : les autres Pokémon du même camp (les autres places adverses) frappent plus fort ce tour-ci
+          const G = this.g, autres = i === 1 && G?.places ? G.places.filter((s) => s !== this.sides[1] && s.active != null && G.reserve[s.active] && !isFainted(G.reserve[s.active])) : [];
+          if (!autres.length) return echec();
+          for (const s of autres) s.v.aide = true;
+          this.say(`${this.Nm(i)} s'apprête à aider son allié !`); return true;
+        }
         case 'voeu':
           if (this.sides[i].voeu) return echec();
           this.sides[i].voeu = { t: 2, pv: Math.floor(m.stats[0] / 2), nom: this.Nm(i) }; this.say(`${this.Nm(i)} fait un vœu !`); return true;
@@ -511,6 +520,11 @@ export function installerRegles() {
         if (bas > 0 && m.hp <= bas) this.say(`Un bloc de vie de ${this.nm(i)} se brise ! Il lui en reste ${k - 1}.`);
         return r;
       }
+      // un soin ne répare pas un bloc brisé : il remplit au plus le bloc en cours
+      if (delta > 0 && m?.blocs > 1 && m.hp > 0) {
+        const M = m.stats[0], n = m.blocs, k = Math.max(1, Math.ceil(m.hp * n / M - 1e-9)), haut = Math.round(k * M / n);
+        delta = Math.min(delta, Math.max(0, haut - m.hp));
+      }
       return orig.hp.call(this, i, delta, cause);
     },
     stat(i, k, crit, atkSide, ignore) {
@@ -553,6 +567,10 @@ export function installerRegles() {
       if (mv.key === 'stored-power') p = 20 + 20 * this.sides[i].v.st.reduce((a, x) => a + Math.max(0, x), 0);
       if (u === 'sabotage' && otable(T)) p = Math.floor(p * 1.5);
       if (u === 'poursuite' && this._poursuite) p *= 2;
+      // Tricherie : frappe avec l'Attaque de la cible (même effet sur les dégâts que de changer la puissance)
+      if (mv.key === 'foul-play') p = Math.max(1, Math.floor(p * this.stat(d, 1) / Math.max(1, this.stat(i, 1))));
+      // Coup d'Main d'un allié : 50 % de plus
+      if (this.sides[i].v.aide) p = Math.floor(p * 1.5);
       return p;
     },
     damageCore(a, d, mv, power, type, crit, rand) {

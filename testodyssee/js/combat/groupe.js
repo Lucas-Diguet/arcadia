@@ -6,6 +6,7 @@
 // joueur est l'emplacement qu'il vise, qu'on branche juste avant d'agir ; chaque emplacement adverse vise un
 // joueur tiré au sort. Quand un Pokémon adverse est K.O., le suivant de la réserve prend sa place (un Pokémon marqué
 // `attend` n'entre que quand tous les autres sont K.O. ; `blocs` : barre de vie à blocs, combat/regles.js).
+// `choixAdverse(manche, place)` : si on le pose, il choisit l'action de chaque Pokémon adverse (sinon l'IA du moteur).
 import { classeParCamp, attaqueSeulement } from './camps.js';
 import { Battle } from '../../../odyssee/js/core/battle.js';
 import { MOVES } from '../../../odyssee/js/data/moves.js';
@@ -34,8 +35,10 @@ class Manche extends Battle {
     return ko;
   }
   finDeTour(i) {
-    const m = this.act(i), v = this.sides[i].v;
+    const m = this.act(i), v = this.sides[i].v, s0 = this.sides[i];
     v.protect = false;
+    // Vœu : le tour d'après, il soigne celui qui est à cette place
+    if (s0.voeu && --s0.voeu.t <= 0) { const w = s0.voeu; s0.voeu = null; if (m && !isFainted(m) && m.hp < m.stats[0]) { this.say(`Le vœu de ${w.nom} se réalise !`); this.hp(i, w.pv); } }
     if (!m || isFainted(m)) return;
     const perte = (n) => this.hp(i, -Math.max(1, Math.floor(m.stats[0] / n)));
     if (m.status === 'brn') { this.ev.push({ t: 'anim', side: i, k: 'burn' }); this.say(`${this.Nm(i)} souffre de sa brûlure !`); perte(8); }
@@ -188,10 +191,10 @@ export class Groupe {
       if (!debout.length) break;
       const m = debout[Math.floor(this.rng() * debout.length)];
       this.viser(m, k);
-      acts.push({ m, i: 1, a: m.foeChoose(), k, vit: this.adverse(k).stats[5] });
+      acts.push({ m, i: 1, a: this.choixAdverse?.(m, k) || m.foeChoose(), k, vit: this.adverse(k).stats[5] });
     }
     for (const x of acts) { x.m.sides[0].v.flinch = false; x.m.sides[0].v.dmgTaken = null; }
-    for (const s of this.places) { s.v.flinch = false; s.v.dmgTaken = null; }
+    for (const s of this.places) { s.v.flinch = false; s.v.dmgTaken = null; s.v.aide = false; }
     const prio = (x) => (x.a.type === 'move' ? MOVES[x.a.id].pr : 0);
     acts.sort((p, q) => prio(q) - prio(p) || q.vit - p.vit || (this.rng() < 0.5 ? -1 : 1));
     acts.forEach((x, n) => { x.first = n === 0; });

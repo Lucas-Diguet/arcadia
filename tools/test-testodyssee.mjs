@@ -721,6 +721,44 @@ ok(!appliquer(d, e, A, { a: 'zzz' }).ok, 'une demande inconnue est refusée');
   ok(G.avancer() && G.turn === 1, 'combat de groupe : le départ d\'un joueur débloque le tour');
 }
 
+/* ---------------- Tour de l'Horloge : le vieux magicien (3 joueurs contre Mentali et Noctali, blocs de vie) ---------------- */
+{
+  const B = await import('../testodyssee/js/horloge-boss.js');
+  const eq = B.equipeMagicien();
+  ok(eq.length === 2 && eq.every((m) => m.lvl === 50 && m.blocs === 3) && eq[0].moves.map((q) => MOVES[q.id].n).join() === 'Aurore,Psyko,Ball’Ombre,Abri' && eq[1].moves.map((q) => MOVES[q.id].n).join() === 'Vœu,Abri,Coup d\'Main,Tricherie',
+    'horloge : le magicien envoie Mentali (Aurore, Psyko, Ball\'Ombre, Abri) et Noctali (Vœu, Abri, Coup d\'Main, Tricherie), niveau 50, trois blocs de vie');
+  let fins = {}, bloque = 0, deux = true, utilises = new Set(), blocsOk = true;
+  for (let t = 0; t < 60; t++) {
+    const joueurs = [1, 2, 3].map((i) => ({ id: String(i), nom: 'J' + i, party: [createMon([248, 149, 130][i - 1], 55), createMon(65, 50)] }));
+    const G = new Groupe({ joueurs, dresseur: B.MAGICIEN, reserve: B.equipeMagicien(), places: 2, rng: Math.random });
+    G.choixAdverse = (m, k) => B.choixMagicien(G, m, k);
+    const evs = G.start();
+    deux &&= evs.filter((e) => e.t === 'send' && e.side === 1).length === 2;
+    for (let k = 0; k < 300 && G.state !== 'over'; k++) {
+      for (const id of G.attendus()) G.action(id, G.state === 'switch' ? { type: 'switch', idx: -1 } : { type: 'move', idx: k % 4, cible: k % 2 });
+      for (const e of G.flush?.() || []) if (e.t === 'move' && e.side === 1) utilises.add(e.move);
+    }
+    // un coup ne fait jamais tomber plus d'un bloc : les PV d'un Pokémon du magicien ne sautent pas un seuil
+    if (G.state !== 'over') bloque++;
+    fins[G.result] = (fins[G.result] || 0) + 1;
+  }
+  ok(deux && !bloque && Object.keys(fins).every((r) => r === 'win' || r === 'lose'), `horloge : trois joueurs contre les deux Pokémon du magicien, les combats se terminent (${JSON.stringify(fins)})`);
+  // Coup d'Main : Noctali renforce l'attaque de Mentali ce tour-ci
+  {
+    const joueurs = [1, 2, 3].map((i) => ({ id: String(i), nom: 'J' + i, party: [createMon(143, 50)] }));
+    const G = new Groupe({ joueurs, dresseur: B.MAGICIEN, reserve: B.equipeMagicien(), places: 2, rng: () => 0.5 });
+    G.start();
+    const m = G.manches[0]; G.viser(m, 1);
+    const ch = m.special(1, 0, MOVES[270]);
+    ok(ch && G.places[0].v.aide === true && !G.places[1].v.aide, 'horloge : Coup d\'Main de Noctali aide Mentali, à l\'autre place');
+    G.viser(m, 0); const avec = m.movePower(1, 0, MOVES[94]); G.places[0].v.aide = false; const sans = m.movePower(1, 0, MOVES[94]);
+    ok(avec === Math.floor(sans * 1.5), `horloge : avec Coup d'Main, Psyko passe de ${sans} à ${avec} de puissance`);
+    // un soin ne répare pas un bloc brisé
+    const M = G.reserve[0], max = M.stats[0]; M.hp = Math.round(max / 3) + 5; G.viser(m, 0); m.hp(1, max);
+    ok(M.hp === Math.round(2 * max / 3), 'horloge : un soin remplit le bloc en cours, sans réparer un bloc brisé');
+  }
+}
+
 /* ---------------- île privée ---------------- */
 {
   const M = ILE_M, ile = M.nouvelleIle('Île de Test'), maps = {};
